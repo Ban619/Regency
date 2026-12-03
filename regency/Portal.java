@@ -12,9 +12,11 @@ public final class Portal {
 
     public static void main(String[] args) throws IOException, InterruptedException {
         Path projectRoot = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
-        Path sourceRoot = projectRoot.resolve("src");
-        if (!Files.isDirectory(sourceRoot)) {
-            System.err.println("Run Portal.java from the project folder containing src.");
+        List<Path> sourceRoots = List.of(
+                projectRoot.resolve("front").resolve("src"),
+                projectRoot.resolve("back").resolve("src"));
+        if (sourceRoots.stream().anyMatch(sourceRoot -> !Files.isDirectory(sourceRoot))) {
+            System.err.println("Run Portal.java from the project folder containing front\\src and back\\src.");
             System.exit(1);
         }
 
@@ -30,15 +32,18 @@ public final class Portal {
 
         List<String> compileArgs = new ArrayList<>(List.of(
                 "--release", "17", "-encoding", "UTF-8", "-d", classes.toString()));
-        List<String> sourceFiles;
-        try (Stream<Path> files = Files.walk(sourceRoot)) {
-            sourceFiles = files.filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".java"))
-                    .sorted()
-                    .map(Path::toString)
-                    .toList();
+        List<String> sourceFiles = new ArrayList<>();
+        for (Path sourceRoot : sourceRoots) {
+            try (Stream<Path> files = Files.walk(sourceRoot)) {
+                sourceFiles.addAll(files.filter(path -> Files.isRegularFile(path)
+                                && path.toString().endsWith(".java"))
+                        .map(Path::toString)
+                        .toList());
+            }
         }
+        sourceFiles.sort(String::compareTo);
         if (sourceFiles.isEmpty()) {
-            System.err.println("No Java source files found under src.");
+            System.err.println("No Java source files found under front\\src or back\\src.");
             System.exit(1);
         }
         compileArgs.addAll(sourceFiles);

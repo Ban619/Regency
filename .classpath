@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+    <classpathentry kind="src" path="front/src" including="main.java"/>
+    <classpathentry kind="src" path="front/src/auth"/>
+    <classpathentry kind="src" path="front/src/auth/admin"/>
+    <classpathentry kind="src" path="front/src/auth/Applicants"/>
+    <classpathentry kind="src" path="front/src/auto"/>
+    <classpathentry kind="src" path="front/src/Directory/Contact"/>
+    <classpathentry kind="src" path="front/src/Documents/Appointments"/>
+    <classpathentry kind="src" path="front/src/Documents/Review"/>
+    <classpathentry kind="src" path="front/src/Records/civilRegistry"/>
+    <classpathentry kind="src" path="front/src/Records/guestRequests"/>
+    <classpathentry kind="src" path="front/src/Records/logs"/>
+    <classpathentry kind="src" path="front/src/Records/reports"/>
+    <classpathentry kind="src" path="front/src/Records/serviceRequests"/>
+    <classpathentry kind="src" path="front/src/style"/>
+    <classpathentry kind="src" path="front/src/Task"/>
+    <classpathentry kind="src" path="back/src/auth"/>
+    <classpathentry kind="src" path="back/src/auto"/>
+    <classpathentry kind="src" path="back/src/Directory/Agency"/>
+    <classpathentry kind="src" path="back/src/Documents/Appointments"/>
+    <classpathentry kind="src" path="back/src/Records/audit"/>
+    <classpathentry kind="src" path="back/src/Records/civilRegistry"/>
+    <classpathentry kind="src" path="back/src/Records/Data"/>
+    <classpathentry kind="src" path="back/src/Records/guestRequests"/>
+    <classpathentry kind="src" path="back/src/Records/reports"/>
+    <classpathentry kind="src" path="back/src/Records/serviceRequests"/>
+    <classpathentry kind="src" path="back/src/Task"/>
+    <classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+    <classpathentry kind="output" path="build/classes"/>
+</classpath>

@@ -109,8 +109,9 @@ public final class PublicReportService {
     }
 
     private void requireMemberReviewer() {
-        if (accessControl.currentRole() != Role.MEMBER) {
-            throw new SecurityException("Only a Member can review Citizen-submitted reports.");
+        if (accessControl.currentRole() != Role.MEMBER
+                && accessControl.currentRole() != Role.ADMIN) {
+            throw new SecurityException("Only Members or Admins can review Citizen-submitted reports.");
         }
     }
 

@@ -1,6 +1,8 @@
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -10,6 +12,9 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public final class grs_ui {
     private grs_ui() {}
@@ -27,7 +32,7 @@ public final class grs_ui {
         fields.setOpaque(false);
         JTextField title = new JTextField();
         JComboBox<String> category = new JComboBox<>(PublicReportService.categories().toArray(String[]::new));
-        JTextField location = new JTextField();
+        JComboBox<String> location = searchableBarangayCombo();
         JTextField contact = new JTextField();
         JTextArea details = new JTextArea(7, 30);
         details.setLineWrap(true);
@@ -36,7 +41,7 @@ public final class grs_ui {
         fields.add(title);
         fields.add(label("What is this report about?"));
         fields.add(category);
-        fields.add(label("Location or agency"));
+        fields.add(label("Barangay or location"));
         fields.add(location);
         fields.add(label("Contact information (optional)"));
         fields.add(contact);
@@ -47,14 +52,15 @@ public final class grs_ui {
         submit.addActionListener(event -> {
             try {
                 PublicReport report = reports.submit(title.getText(),
-                        (String) category.getSelectedItem(), location.getText(),
+                        (String) category.getSelectedItem(), locationEditorText(location),
                         details.getText(), contact.getText(), guestName);
                 JOptionPane.showMessageDialog(page,
                         "Your report was sent to the Member review queue.\n\nReference: "
                                 + report.reference(),
                         "Report submitted", JOptionPane.INFORMATION_MESSAGE);
                 title.setText("");
-                location.setText("");
+                location.setSelectedIndex(-1);
+                ((JTextField) location.getEditor().getEditorComponent()).setText("");
                 contact.setText("");
                 details.setText("");
                 onSubmitted.run();
@@ -83,6 +89,52 @@ public final class grs_ui {
         JLabel label = UiComponents.fieldLabel(text);
         label.setHorizontalAlignment(SwingConstants.CENTER);
         return label;
+    }
+
+    private static JComboBox<String> searchableBarangayCombo() {
+        List<String> barangays = CdoBarangays.all();
+        JComboBox<String> combo = new JComboBox<>(barangays.toArray(String[]::new));
+        combo.setEditable(true);
+        JTextField editor = (JTextField) combo.getEditor().getEditorComponent();
+        final boolean[] updating = {false};
+        editor.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) { filter(); }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) { filter(); }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) { filter(); }
+
+            private void filter() {
+                if (updating[0]) {
+                    return;
+                }
+                updating[0] = true;
+                try {
+                    String query = editor.getText().trim().toLowerCase(Locale.ROOT);
+                    List<String> matches = query.isEmpty()
+                            ? barangays
+                            : barangays.stream()
+                                    .filter(name -> name.toLowerCase(Locale.ROOT).contains(query))
+                                    .toList();
+                    combo.setModel(new DefaultComboBoxModel<>(matches.toArray(String[]::new)));
+                    editor.setText(query.isEmpty() ? "" : editor.getText());
+                    if (!matches.isEmpty() && combo.isShowing()) {
+                        combo.showPopup();
+                    }
+                } finally {
+                    updating[0] = false;
+                }
+            }
+        });
+        return combo;
+    }
+
+    private static String locationEditorText(JComboBox<String> location) {
+        Object item = location.getEditor().getItem();
+        return item == null ? "" : item.toString();
     }
 
     private static void showError(JPanel parent, String message) {

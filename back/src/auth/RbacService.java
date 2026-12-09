@@ -46,9 +46,6 @@ public final class RbacService {
         if (MEMBER_WORKSPACE_PAGES.contains(page) && currentRole != Role.MEMBER) {
             return false;
         }
-        if (page.equals("Reports") && currentRole == Role.ADMIN) {
-            return false;
-        }
         if ((page.equals("Submit request") || page.equals("Monitor requests"))
                 && currentRole != Role.GUEST) {
             return false;

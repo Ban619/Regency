@@ -48,8 +48,8 @@ public final class cr_ui {
         search.setFont(UiTheme.BODY);
         search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiTheme.LINE),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
-        search.setToolTipText("Search fictional sample records");
-        String[] columns = {"RECORD ID", "FULL NAME (SAMPLE)", "RECORD TYPE", "DATE RECORDED", "STATUS"};
+        search.setToolTipText("Search citizen records");
+        String[] columns = {"RECORD ID", "FULL NAME", "RECORD TYPE", "DATE RECORDED", "STATUS"};
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
@@ -90,8 +90,16 @@ public final class cr_ui {
     }
 
     private static Object[] toRow(CitizenRecord record) {
-        return new Object[]{record.recordId(), record.fullName(), record.recordType(),
-                record.dateRecorded(), record.status()};
+        String recordId = record.recordId();
+        if (recordId.startsWith("SAMPLE-")) {
+            recordId = recordId.substring("SAMPLE-".length());
+        }
+        String status = record.status();
+        if (status.endsWith(" (SAMPLE)")) {
+            status = status.substring(0, status.length() - " (SAMPLE)".length());
+        }
+        return new Object[]{recordId, record.fullName(), record.recordType(),
+                record.dateRecorded(), status};
     }
 
     private static void addRecord(PortalData data, Runnable onChanged) {

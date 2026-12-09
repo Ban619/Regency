@@ -35,7 +35,7 @@ public final class PublicReportService {
 
     public synchronized void ensureDemoData(int minimumCount) throws IOException {
         if (minimumCount < 1) {
-            throw new IllegalArgumentException("The demo report count must be positive.");
+            throw new IllegalArgumentException("The generated report count must be positive.");
         }
         List<PublicReport> updated = reports.stream()
                 .filter(report -> !report.isDemo())
@@ -57,15 +57,15 @@ public final class PublicReportService {
             String timestamp = LocalDateTime.now().minusHours(
                     ThreadLocalRandom.current().nextInt(24 * 30)).toString();
             updated.add(new PublicReport(reference,
-                    "[DEMO] " + subject + " update " + String.format("%02d", index + 1),
+                    "[SYNTHETIC] " + subject + " update " + String.format("%02d", index + 1),
                     CATEGORIES.get(ThreadLocalRandom.current().nextInt(CATEGORIES.size())),
-                    location + " (demo area)",
-                    "Synthetic demonstration report about " + subject + " in " + location
-                            + ". Demo reference " + ThreadLocalRandom.current().nextInt(1000, 10000)
+                    location + " (sample area)",
+                    "Synthetic report about " + subject + " in " + location
+                            + ". Reference " + ThreadLocalRandom.current().nextInt(1000, 10000)
                             + "; not a real incident.",
-                    "", "Demo Citizen " + String.format("%02d", index + 1),
+                    "", "Sample Citizen " + String.format("%02d", index + 1),
                     List.of(new PublicReport.Event(status, timestamp,
-                            "Synthetic demo record; status varies each launch.")), true));
+                            "Synthetic record; status varies each launch.")), true));
         }
         save(updated);
         reports.clear();

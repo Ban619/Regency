@@ -61,10 +61,10 @@ public final class GuestRequestService {
 
     public synchronized void ensureDemoData(int minimumCount) throws IOException {
         if (minimumCount < 1) {
-            throw new IllegalArgumentException("The demo request count must be positive.");
+            throw new IllegalArgumentException("The generated request count must be positive.");
         }
         List<PublicServiceRequest> updated = requests.stream()
-                .filter(request -> !request.submittedBy().equals("DEMO"))
+                .filter(request -> !isGeneratedRequest(request))
                 .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
         int demoCount = Math.max(0, minimumCount - updated.size());
         String[] givenNames = {"Alex", "Jordan", "Taylor", "Casey", "Ari", "Sam",
@@ -79,23 +79,28 @@ public final class GuestRequestService {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             PublicServiceRequest.Type type = PublicServiceRequest.Type.values()[
                     random.nextInt(PublicServiceRequest.Type.values().length)];
-            String applicant = givenNames[random.nextInt(givenNames.length)] + " Demo "
+            String applicant = givenNames[random.nextInt(givenNames.length)] + " Sample "
                     + String.format("%02d", index + 1);
             String location = locations[random.nextInt(locations.length)];
             updated.add(new PublicServiceRequest(reference, type,
                     applicant,
-                    "DEMO-" + random.nextInt(100000, 1000000),
+                    "SYNTHETIC-" + random.nextInt(100000, 1000000),
                     "Synthetic " + type.label().toLowerCase() + " request for " + location
-                            + "; demo case " + random.nextInt(1000, 10000)
+                            + "; case " + random.nextInt(1000, 10000)
                             + ". No real citizen information.",
-                    "DEMO", List.of(new PublicServiceRequest.StatusEvent(
+                    "SYNTHETIC", List.of(new PublicServiceRequest.StatusEvent(
                             PublicServiceRequest.Status.SUBMITTED,
                             LocalDateTime.now().minusHours(random.nextInt(24 * 30)).toString(),
-                            "Synthetic demo request."))));
+                            "Synthetic request."))));
         }
         save(updated);
         requests.clear();
         requests.addAll(updated);
+    }
+
+    private static boolean isGeneratedRequest(PublicServiceRequest request) {
+        return request.submittedBy().equals("SYNTHETIC")
+                || request.submittedBy().equals("DEMO");
     }
 
     private static boolean containsReference(List<PublicServiceRequest> entries, String reference) {

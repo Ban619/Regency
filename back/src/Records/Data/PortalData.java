@@ -152,9 +152,9 @@ public final class PortalData {
         }
         while (agencies.size() < 100) {
             int number = agencies.size() + 1;
-            agencies.add(new Agency("Demo Partner Office " + number + " - "
-                    + randomItem(locations), "Demonstration Coordination",
-                    "demo" + number + "@partners.example",
+            agencies.add(new Agency("Sample Partner Office " + number + " - "
+                    + randomItem(locations), "Synthetic Coordination",
+                    "sample" + number + "@partners.example",
                     randomItem(new String[]{"CONNECTED", "STANDBY", "PENDING"}),
                     "D" + number));
         }
@@ -163,7 +163,7 @@ public final class PortalData {
             String citizenId = "SAMPLE-" + (1001 + index);
             String surname = surnames[index % surnames.length];
             String fullName = (index < 10 ? randomItem(givenNames) + " " + surname
-                    : "Demo " + randomItem(givenNames) + " " + surname + " " + (index + 1));
+                    : "Sample " + randomItem(givenNames) + " " + surname + " " + (index + 1));
             String date = LocalDate.now().minusDays(randomInt(0, 181))
                     .format(DateTimeFormatter.ofPattern("dd MMM yyyy"));
             String recordStatus = randomItem(new String[]{"NEW", "UNDER REVIEW", "REGISTERED",
@@ -174,10 +174,10 @@ public final class PortalData {
             String taskStatus = index == 0 ? "OPEN"
                     : index == 1 ? "IN PROGRESS"
                     : index % 5 == 4 ? "COMPLETE" : randomItem(taskStatuses);
-            tasks.add(new CoordinationTask("Demo: " + randomItem(taskTitles)
+            tasks.add(new CoordinationTask("Sample: " + randomItem(taskTitles)
                     + " #" + (index + 1) + " / " + randomItem(locations),
                     allBarangays.get(randomInt(0, allBarangays.size())),
-                    "Demo Coordinator " + randomInt(1, 16),
+                    "Sample Coordinator " + randomInt(1, 16),
                     LocalDate.now().plusDays(randomInt(0, 31)).format(
                             DateTimeFormatter.ofPattern("dd MMM yyyy")),
                     taskStatus, accessControl));
@@ -186,7 +186,7 @@ public final class PortalData {
             String serviceStatus = index == 0 || index == 9 ? "OPEN"
                     : index == 1 ? "IN PROGRESS" : randomItem(requestStatuses);
             serviceRequests.add(new ServiceRequest("SR-" + (2001 + index), citizenId, service,
-                    "Demo request for " + service.toLowerCase() + " at " + randomItem(locations)
+                    "Synthetic request for " + service.toLowerCase() + " at " + randomItem(locations)
                             + ". Reference " + randomInt(100, 10000) + ".",
                     randomItem(priorities), serviceStatus, accessControl));
 
@@ -200,22 +200,22 @@ public final class PortalData {
                     "", service, slot, status, accessControl));
 
             reports.add(new Report("RPT-" + (2409 + index),
-                    "Demo: " + randomItem(taskTitles) + " #" + (index + 1),
-                    "Demo Coordination Desk - " + randomItem(locations),
+                    "Sample: " + randomItem(taskTitles) + " #" + (index + 1),
+                    "Synthetic Coordination Desk - " + randomItem(locations),
                     randomItem(new String[]{"Coordination", "Service Update", "Registry Follow-up",
                             "Document Review"}),
                     randomItem(priorities),
                     LocalDateTime.now().minusHours(randomInt(0, 24 * 60)).format(DATE_TIME),
-                    "Synthetic demonstration report for "
+                    "Synthetic report for "
                             + allBarangays.get(randomInt(0, allBarangays.size()))
-                            + ". Demo reference " + randomInt(1000, 10000)
+                            + ". Reference " + randomInt(1000, 10000)
                             + "; no real incident or citizen information."));
 
             auditEvents.add(new AuditEvent(
                     LocalDateTime.now().minusMinutes(randomInt(0, 60 * 24 * 14)).format(DATE_TIME),
-                    "Demo Member " + randomInt(1, 9), randomItem(new String[]{
-                            "Demo activity", "Demo record review", "Demo follow-up"}),
-                    "Synthetic demonstration event " + (index + 1) + " at "
+                    "Sample Member " + randomInt(1, 9), randomItem(new String[]{
+                            "Sample activity", "Sample record review", "Sample follow-up"}),
+                    "Synthetic event " + (index + 1) + " at "
                             + randomItem(locations) + "."));
         }
     }

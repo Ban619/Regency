@@ -88,11 +88,11 @@ public final class LocalDocumentService {
 
     public synchronized void ensureDemoData(int minimumCount) throws IOException {
         if (minimumCount < 1) {
-            throw new IllegalArgumentException("The demo document count must be positive.");
+            throw new IllegalArgumentException("The generated document count must be positive.");
         }
         List<ManagedDocument> previous = new ArrayList<>(documents);
         List<ManagedDocument> previousDemos = documents.stream()
-                .filter(document -> document.submittedBy().equals("DEMO"))
+                .filter(LocalDocumentService::isGeneratedDocument)
                 .toList();
         documents.removeAll(previousDemos);
         int demoCount = Math.max(0, minimumCount - documents.size());
@@ -115,16 +115,16 @@ public final class LocalDocumentService {
                 restrictPermissions(storedFile);
                 createdFiles.add(storedFile);
                 String applicant = applicants[random.nextInt(applicants.length)]
-                        + " Demo " + String.format("%02d", number);
+                        + " Sample " + String.format("%02d", number);
                 String type = types[random.nextInt(types.length)];
                 documents.add(new ManagedDocument(id,
-                        applicant, "DEMO-CASE-" + random.nextInt(10000, 100000),
-                        type, "demo-" + type.toLowerCase().replace(' ', '-')
+                        applicant, "SYNTHETIC-CASE-" + random.nextInt(10000, 100000),
+                        type, "sample-" + type.toLowerCase().replace(' ', '-')
                                 + "-" + number + ".pdf",
-                        storedName, "DEMO", Instant.now().minusSeconds(random.nextInt(3600 * 24 * 30)),
+                        storedName, "SYNTHETIC", Instant.now().minusSeconds(random.nextInt(3600 * 24 * 30)),
                         ManagedDocument.Status.values()[
                                 random.nextInt(ManagedDocument.Status.values().length)],
-                        "Synthetic demonstration document."));
+                        "Synthetic document."));
             }
             save();
             saved = true;
@@ -144,7 +144,7 @@ public final class LocalDocumentService {
     }
 
     private static byte[] demoPdf(int number, int batchNumber) {
-        String text = "BT /F1 18 Tf 50 720 Td (DEMO DOCUMENT "
+        String text = "BT /F1 18 Tf 50 720 Td (SYNTHETIC DOCUMENT "
                 + String.format("%02d", number) + " - BATCH "
                 + batchNumber + ") Tj ET";
         String stream = text + "\n";
@@ -172,6 +172,11 @@ public final class LocalDocumentService {
         pdf.append("trailer\n<< /Size ").append(objects.size() + 1)
                 .append(" /Root 1 0 R >>\nstartxref\n").append(xrefOffset).append("\n%%EOF\n");
         return pdf.toString().getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static boolean isGeneratedDocument(ManagedDocument document) {
+        return document.submittedBy().equals("SYNTHETIC")
+                || document.submittedBy().equals("DEMO");
     }
 
     public synchronized void updateReview(String id, ManagedDocument.Status status, String note)

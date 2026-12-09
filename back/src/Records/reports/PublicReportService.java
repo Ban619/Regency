@@ -14,7 +14,8 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class PublicReportService {
-    private static final String HEADER = "#NICA-PUBLIC-REPORTS-1";
+    private static final String HEADER_V1 = "#NICA-PUBLIC-REPORTS-1";
+    private static final String HEADER = "#NICA-PUBLIC-REPORTS-2";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final List<String> CATEGORIES = List.of(
             "Issue or concern", "Public safety", "Service problem", "Suggestion", "Other");
@@ -37,7 +38,7 @@ public final class PublicReportService {
             throw new IllegalArgumentException("The demo report count must be positive.");
         }
         List<PublicReport> updated = reports.stream()
-                .filter(report -> !report.title().startsWith("[DEMO]"))
+                .filter(report -> !report.isDemo())
                 .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
         int demoCount = Math.max(0, minimumCount - updated.size());
         String[] locations = {"Patag", "Carmen", "Macasandig", "Lapasan", "Kauswagan",
@@ -64,7 +65,7 @@ public final class PublicReportService {
                             + "; not a real incident.",
                     "", "Demo Citizen " + String.format("%02d", index + 1),
                     List.of(new PublicReport.Event(status, timestamp,
-                            "Synthetic demo record; status varies each launch."))));
+                            "Synthetic demo record; status varies each launch.")), true));
         }
         save(updated);
         reports.clear();
@@ -145,7 +146,7 @@ public final class PublicReportService {
         history.add(new PublicReport.Event(status, LocalDateTime.now().toString(), updateNote));
         PublicReport updatedReport = new PublicReport(report.reference(), report.title(),
                 report.category(), report.location(), report.details(), report.contact(),
-                report.submittedBy(), history);
+                report.submittedBy(), history, report.isDemo());
         List<PublicReport> updatedReports = new ArrayList<>(reports);
         updatedReports.set(updatedReports.indexOf(report), updatedReport);
         save(updatedReports);
@@ -170,13 +171,15 @@ public final class PublicReportService {
             return;
         }
         List<String> lines = Files.readAllLines(store, StandardCharsets.UTF_8);
-        if (lines.isEmpty() || !HEADER.equals(lines.get(0))) {
+        if (lines.isEmpty()
+                || !(HEADER.equals(lines.get(0)) || HEADER_V1.equals(lines.get(0)))) {
             throw new IOException("Public report storage has an unsupported format.");
         }
+        boolean legacy = HEADER_V1.equals(lines.get(0));
         try {
             for (int index = 1; index < lines.size(); index++) {
                 if (!lines.get(index).isBlank()) {
-                    reports.add(decode(lines.get(index)));
+                    reports.add(decode(lines.get(index), legacy));
                 }
             }
         } catch (IllegalArgumentException exception) {
@@ -211,13 +214,14 @@ public final class PublicReportService {
                 encodeValue(event.status().name()), encodeValue(event.timestamp()),
                 encodeValue(event.note()))).reduce((first, second) -> first + "~" + second).orElseThrow();
         fields.add(history);
+        fields.add(Boolean.toString(report.isDemo()));
         return fields.stream().map(PublicReportService::encodeValue)
                 .reduce((first, second) -> first + "\t" + second).orElseThrow();
     }
 
-    private static PublicReport decode(String line) {
+    private static PublicReport decode(String line, boolean legacy) {
         String[] fields = line.split("\t", -1);
-        if (fields.length != 8) {
+        if ((legacy && fields.length != 8) || (!legacy && fields.length != 9)) {
             throw new IllegalArgumentException("Invalid public report record.");
         }
         List<PublicReport.Event> history = new ArrayList<>();
@@ -232,9 +236,31 @@ public final class PublicReportService {
         if (history.isEmpty()) {
             throw new IllegalArgumentException("Public report history is empty.");
         }
+        boolean demo = legacy
+                ? isLegacyDemo(decodeValue(fields[1]), decodeValue(fields[4]),
+                        decodeValue(fields[6]), history)
+                : decodeBoolean(fields[8]);
         return new PublicReport(decodeValue(fields[0]), decodeValue(fields[1]),
                 decodeValue(fields[2]), decodeValue(fields[3]), decodeValue(fields[4]),
-                decodeValue(fields[5]), decodeValue(fields[6]), history);
+                decodeValue(fields[5]), decodeValue(fields[6]), history, demo);
+    }
+
+    private static boolean isLegacyDemo(String title, String details, String submittedBy,
+            List<PublicReport.Event> history) {
+        return title.startsWith("[DEMO] ")
+                && submittedBy.matches("Demo Citizen \\d{2}")
+                && details.startsWith("Synthetic demonstration report about ")
+                && history.size() == 1
+                && history.get(0).note().equals(
+                        "Synthetic demo record; status varies each launch.");
+    }
+
+    private static boolean decodeBoolean(String encoded) {
+        return switch (decodeValue(encoded)) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException("Invalid public report demo marker.");
+        };
     }
 
     private static String createReference() {

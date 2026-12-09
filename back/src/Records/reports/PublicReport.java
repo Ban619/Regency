@@ -28,9 +28,16 @@ public final class PublicReport {
     private final String contact;
     private final String submittedBy;
     private final List<Event> history;
+    private final boolean demo;
 
     public PublicReport(String reference, String title, String category, String location,
                         String details, String contact, String submittedBy, List<Event> history) {
+        this(reference, title, category, location, details, contact, submittedBy, history, false);
+    }
+
+    public PublicReport(String reference, String title, String category, String location,
+                        String details, String contact, String submittedBy, List<Event> history,
+                        boolean demo) {
         this.reference = reference;
         this.title = title;
         this.category = category;
@@ -39,6 +46,7 @@ public final class PublicReport {
         this.contact = contact;
         this.submittedBy = submittedBy;
         this.history = List.copyOf(history);
+        this.demo = demo;
     }
 
     public String reference() { return reference; }
@@ -49,5 +57,6 @@ public final class PublicReport {
     public String contact() { return contact; }
     public String submittedBy() { return submittedBy; }
     public List<Event> history() { return history; }
+    public boolean isDemo() { return demo; }
     public Status status() { return history.get(history.size() - 1).status(); }
 }

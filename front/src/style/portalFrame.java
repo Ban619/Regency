@@ -301,6 +301,7 @@ final class PortalFrame extends JFrame {
             case "Request review" -> screenHost.add(gr_ui.create(guestRequests,
                     accessControl.hasPermission(Permission.PROCESS_GUEST_REQUESTS),
                     () -> showPage("Request review"),
+                    request -> !hasActiveAppointment(request.reference()),
                     accessControl.hasPermission(Permission.BOOK_APPOINTMENTS)
                         ? request -> ap_ui.scheduleForRequest(data,
                             () -> showPage("Appointments"), accessControl, request)
@@ -366,5 +367,10 @@ final class PortalFrame extends JFrame {
         }
         screenHost.revalidate();
         screenHost.repaint();
+    }
+
+    private boolean hasActiveAppointment(String requestReference) {
+        return data.appointments().stream().anyMatch(appointment ->
+                requestReference.equals(appointment.requestReference()) && !appointment.isCancelled());
     }
 }

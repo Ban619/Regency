@@ -5,11 +5,13 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPasswordField;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import java.util.Arrays;
 
 public final class AccountManagementScreen {
     private AccountManagementScreen() {}
@@ -34,7 +36,7 @@ public final class AccountManagementScreen {
         JButton reset = UiComponents.secondaryButton("Reset access");
         access.setEnabled(false);
         reset.setEnabled(false);
-        JLabel note = new JLabel("Reset issues a temporary password; the account must change it at sign-in.");
+        JLabel note = new JLabel("Choose a generated or custom temporary password; the member changes it at sign-in.");
         note.setFont(UiTheme.SMALL);
         note.setForeground(UiTheme.MUTED);
         JPanel actions = new JPanel(new BorderLayout(8, 0));
@@ -94,20 +96,36 @@ public final class AccountManagementScreen {
             if (selected == null) {
                 return;
             }
-            int answer = JOptionPane.showConfirmDialog(page,
-                    "Issue a temporary password for " + selected.username()
-                            + "? Any existing password will stop working.",
-                    "Reset account access", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (answer != JOptionPane.YES_OPTION) {
+            Object[] choices = {"Generate temporary password", "Set custom temporary password", "Cancel"};
+            int choice = JOptionPane.showOptionDialog(page,
+                    "Reset " + selected.username() + "'s password? Their existing password will stop working. "
+                            + "The member must create a new password at their next sign-in.",
+                    "Reset account access", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                    null, choices, choices[0]);
+            if (choice == 2 || choice == JOptionPane.CLOSED_OPTION) {
                 return;
             }
             try {
-                String temporaryPassword = accounts.resetAccountAccess(
-                        selected.username(), administrator, accessControl);
-                JOptionPane.showMessageDialog(page,
-                        "Temporary password (shown once):\n\n" + temporaryPassword
-                                + "\n\nThe account must set a new password before accessing the portal.",
-                        "Temporary password issued", JOptionPane.INFORMATION_MESSAGE);
+                if (choice == 0) {
+                    String temporaryPassword = accounts.resetAccountAccess(
+                            selected.username(), administrator, accessControl);
+                    showTemporaryPassword(page, temporaryPassword, "Generated");
+                } else if (choice == 1) {
+                    char[] temporaryPassword = customTemporaryPassword(page);
+                    if (temporaryPassword == null) {
+                        return;
+                    }
+                    String revealedPassword = new String(temporaryPassword);
+                    try {
+                        accounts.resetAccountAccess(selected.username(), administrator,
+                                accessControl, temporaryPassword);
+                        showTemporaryPassword(page, revealedPassword, "Custom");
+                    } finally {
+                        Arrays.fill(temporaryPassword, '\0');
+                    }
+                } else {
+                    return;
+                }
                 try {
                     data.recordAdminAction("Reset account access", selected.username(), administrator);
                 } catch (UncheckedIOException exception) {
@@ -126,6 +144,43 @@ public final class AccountManagementScreen {
         content.add(actions, BorderLayout.SOUTH);
         page.add(content, BorderLayout.CENTER);
         return page;
+    }
+
+    private static char[] customTemporaryPassword(JPanel parent) {
+        JPasswordField password = new JPasswordField(20);
+        JPasswordField confirmation = new JPasswordField(20);
+        JPanel fields = new JPanel(new java.awt.GridLayout(0, 1, 0, 6));
+        fields.add(new JLabel("Temporary password (3–128 characters)"));
+        fields.add(password);
+        fields.add(new JLabel("Confirm temporary password"));
+        fields.add(confirmation);
+        int answer = JOptionPane.showConfirmDialog(parent, fields,
+                "Set custom temporary password", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+        char[] value = password.getPassword();
+        char[] confirmed = confirmation.getPassword();
+        password.setText("");
+        confirmation.setText("");
+        if (answer != JOptionPane.OK_OPTION) {
+            Arrays.fill(value, '\0');
+            Arrays.fill(confirmed, '\0');
+            return null;
+        }
+        if (!Arrays.equals(value, confirmed)) {
+            Arrays.fill(value, '\0');
+            Arrays.fill(confirmed, '\0');
+            throw new IllegalArgumentException("The temporary passwords do not match.");
+        }
+        Arrays.fill(confirmed, '\0');
+        return value;
+    }
+
+    private static void showTemporaryPassword(JPanel parent, String password, String source) {
+        JOptionPane.showMessageDialog(parent,
+                source + " temporary password (shown once):\n\n" + password
+                        + "\n\nGive this password to the member. They must create a new password "
+                        + "before accessing the portal.",
+                "Temporary password issued", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private static AccountService.AccountSummary selected(JTable table,

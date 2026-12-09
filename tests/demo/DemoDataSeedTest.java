@@ -1,7 +1,9 @@
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 public final class DemoDataSeedTest {
     private DemoDataSeedTest() {}
@@ -27,20 +29,32 @@ public final class DemoDataSeedTest {
 
         Path storage = Files.createTempDirectory("regency-demo-seed-");
         try {
+            Path publicReportStore = storage.resolve("public-reports.db");
             PublicReportService reports = new PublicReportService(
-                    storage.resolve("public-reports.db"), access);
+                    publicReportStore, access);
             access.setCurrentRole(Role.GUEST);
-            PublicReport userReport = reports.submit("Citizen-submitted report", "Suggestion",
+            PublicReport userReport = reports.submit("[DEMO] Citizen-submitted report", "Suggestion",
                     "Carmen", "A real user-submitted test fixture.", "", "test-citizen");
             access.setCurrentRole(Role.MEMBER);
             reports.ensureDemoData(100);
             String firstDemoReference = reports.allReports().stream()
-                    .filter(report -> report.title().startsWith("[DEMO]"))
+                    .filter(PublicReport::isDemo)
                     .findFirst().orElseThrow().reference();
+
+            List<String> legacyStore = new ArrayList<>(Files.readAllLines(publicReportStore));
+            legacyStore.set(0, "#NICA-PUBLIC-REPORTS-1");
+            for (int index = 1; index < legacyStore.size(); index++) {
+                String record = legacyStore.get(index);
+                legacyStore.set(index, record.substring(0, record.lastIndexOf('\t')));
+            }
+            Files.write(publicReportStore, legacyStore);
+            reports = new PublicReportService(publicReportStore, access);
             reports.ensureDemoData(100);
             check(reports.allReports().size() == 100
                             && reports.allReports().stream().anyMatch(report ->
-                                    report.reference().equals(userReport.reference()))
+                                    report.reference().equals(userReport.reference())
+                                            && !report.isDemo()
+                                            && report.title().startsWith("[DEMO]"))
                             && reports.allReports().stream().noneMatch(report ->
                                     report.reference().equals(firstDemoReference)),
                     "Public reports should rotate demo entries and preserve user submissions. "
@@ -49,6 +63,17 @@ public final class DemoDataSeedTest {
                                     report.reference().equals(userReport.reference()))
                             + ", previous demo preserved=" + reports.allReports().stream().anyMatch(report ->
                                     report.reference().equals(firstDemoReference)));
+            PublicReportService reloadedReports = new PublicReportService(
+                    publicReportStore, access);
+            reloadedReports.ensureDemoData(100);
+            check(reloadedReports.allReports().size() == 100
+                            && reloadedReports.allReports().stream().anyMatch(report ->
+                                    report.reference().equals(userReport.reference())
+                                            && !report.isDemo()),
+                    "A prefixed user report should remain persisted through demo refresh and reload.");
+            check(Files.readAllLines(publicReportStore).get(0)
+                            .equals("#NICA-PUBLIC-REPORTS-2"),
+                    "Legacy report stores should be migrated to the explicit demo-marker format.");
 
             GuestRequestService requests = new GuestRequestService(
                     storage.resolve("guest-requests.db"), access);

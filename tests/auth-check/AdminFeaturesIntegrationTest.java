@@ -67,6 +67,28 @@ public final class AdminFeaturesIntegrationTest {
         check(!accounts.requiresPasswordChange("member01"), "Password-change requirement was not cleared.");
         check(accounts.signIn("member01", "NewMemberPass-2026".toCharArray()).role() == Role.MEMBER,
                 "Updated account password was not usable.");
+        char[] customTemporaryPassword = "ChosenTemp-2026".toCharArray();
+        accounts.resetAccountAccess("member01", "admin01", access, customTemporaryPassword);
+        check(java.util.Arrays.equals(customTemporaryPassword, new char[customTemporaryPassword.length]),
+                "The custom temporary password should be cleared after reset.");
+        check(accounts.requiresPasswordChange("member01"),
+                "A custom temporary password must require a change at sign-in.");
+        check(accounts.signIn("member01", "NewMemberPass-2026".toCharArray()) == null,
+                "The previous member password remained valid after a custom reset.");
+        check(accounts.signIn("member01", "ChosenTemp-2026".toCharArray()).role() == Role.MEMBER,
+                "The custom temporary password could not sign in.");
+        try {
+            accounts.resetAccountAccess("member01", "admin01", access, "x".toCharArray());
+            throw new AssertionError("A custom temporary password below minimum length was accepted.");
+        } catch (IllegalArgumentException expected) {
+            check(accounts.requiresPasswordChange("member01"),
+                    "Rejecting an invalid temporary password should not clear the pending reset.");
+            check(accounts.signIn("member01", "ChosenTemp-2026".toCharArray()).role() == Role.MEMBER,
+                    "Rejecting an invalid temporary password should preserve the current credential.");
+        }
+        accounts.completeRequiredPasswordChange("member01", "FinalMemberPass-2026".toCharArray());
+        check(accounts.signIn("member01", "FinalMemberPass-2026".toCharArray()).role() == Role.MEMBER,
+                "Member could not sign in with the password they selected.");
         try {
             accounts.deactivateAccount("admin01", "admin01", access);
             throw new AssertionError("Administrator deactivated their own account.");

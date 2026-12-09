@@ -436,19 +436,47 @@ public final class AccountService {
 
     public synchronized String resetAccountAccess(String username, String administrator,
             RbacService accessControl) throws IOException {
+        char[] temporaryPassword = generatePassword();
+        try {
+            resetAccountAccessWithPassword(username, administrator, accessControl, temporaryPassword);
+            return new String(temporaryPassword);
+        } finally {
+            Arrays.fill(temporaryPassword, '\0');
+        }
+    }
+
+    public synchronized void resetAccountAccess(String username, String administrator,
+            RbacService accessControl, char[] temporaryPassword) throws IOException {
+        try {
+            resetAccountAccessWithPassword(username, administrator, accessControl, temporaryPassword);
+        } finally {
+            if (temporaryPassword != null) {
+                Arrays.fill(temporaryPassword, '\0');
+            }
+        }
+    }
+
+    private void resetAccountAccessWithPassword(String username, String administrator,
+            RbacService accessControl, char[] temporaryPassword) throws IOException {
         accessControl.requirePermission(Permission.MANAGE_ACCOUNTS);
         String target = normalizeUsername(username);
         requireActiveAdministrator(administrator);
         StoredAccount existing = requireAccount(target);
-        char[] temporaryPassword = generatePassword();
-        StoredAccount replacement = accountWithPassword(existing, temporaryPassword);
+        StoredAccount replacement;
+        try {
+            replacement = accountWithPassword(existing, temporaryPassword);
+        } catch (RuntimeException exception) {
+            if (temporaryPassword != null) {
+                Arrays.fill(temporaryPassword, '\0');
+            }
+            throw exception;
+        }
         boolean wasPasswordChangeRequired = passwordChangeRequired.contains(target);
         accounts.put(target, replacement);
         passwordChangeRequired.add(target);
         try {
             saveAccounts(existing.role());
             saveAccountControls();
-            return new String(temporaryPassword);
         } catch (IOException | RuntimeException exception) {
             accounts.put(target, existing);
             if (!wasPasswordChangeRequired) {
@@ -461,8 +489,6 @@ public final class AccountService {
                 exception.addSuppressed(rollbackException);
             }
             throw exception;
-        } finally {
-            Arrays.fill(temporaryPassword, '\0');
         }
     }
 

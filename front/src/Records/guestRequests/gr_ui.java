@@ -4,6 +4,7 @@ import java.awt.GridLayout;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -20,8 +21,9 @@ public final class gr_ui {
     private gr_ui() {}
 
         public static JPanel create(GuestRequestService requests, boolean canProcess, Runnable onChanged,
-            Consumer<PublicServiceRequest> onScheduleAppointment,
-            Consumer<PublicServiceRequest> onUploadDocument) {
+                Predicate<PublicServiceRequest> canScheduleAppointment,
+                Consumer<PublicServiceRequest> onScheduleAppointment,
+                Consumer<PublicServiceRequest> onUploadDocument) {
         JPanel page = UiComponents.pageContainer();
         page.add(UiComponents.sectionHeading("Request review",
                 "Review public submissions and monitor or update their service workflow status."),
@@ -110,7 +112,7 @@ public final class gr_ui {
                 update.setEnabled(!next.isEmpty());
             }
             if (scheduleAppointment != null) {
-                scheduleAppointment.setEnabled(true);
+                scheduleAppointment.setEnabled(canScheduleAppointment.test(request));
             }
             if (uploadDocument != null) {
                 uploadDocument.setEnabled(true);

@@ -384,6 +384,14 @@ public final class PortalData {
                 requireText(applicantName, "Applicant name");
                 requireText(service, "Appointment service");
                 requireText(slot, "Appointment slot");
+                boolean requestAlreadyScheduled = appointments.stream()
+                                .anyMatch(appointment -> requestReference.equals(
+                                                appointment.requestReference())
+                                                && !appointment.isCancelled());
+                if (requestAlreadyScheduled) {
+                        throw new IllegalArgumentException(
+                                        "This request already has an active appointment.");
+                }
                 boolean slotTaken = appointments.stream()
                                 .anyMatch(appointment -> !appointment.isCancelled() && appointment.slot().equals(slot));
                 if (slotTaken) {

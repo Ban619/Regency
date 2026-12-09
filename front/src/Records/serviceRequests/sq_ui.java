@@ -48,6 +48,9 @@ public final class sq_ui {
         JPanel citizenInbox = gr_ui.create(citizenRequests,
                 accessControl.hasPermission(Permission.PROCESS_GUEST_REQUESTS),
                 () -> onNavigate.accept("Service requests"),
+                request -> data.appointments().stream().noneMatch(appointment ->
+                        request.reference().equals(appointment.requestReference())
+                                && !appointment.isCancelled()),
                 accessControl.hasPermission(Permission.BOOK_APPOINTMENTS)
                         ? request -> ap_ui.scheduleForRequest(data,
                                 () -> onNavigate.accept("Appointments"), accessControl, request)

@@ -13,6 +13,10 @@ public final class gm_ui {
     private gm_ui() {}
 
     public static JPanel create(GuestRequestService requests) {
+        return create(requests, null);
+    }
+
+    public static JPanel create(GuestRequestService requests, String initialReference) {
         JPanel page = UiComponents.pageContainer();
         page.add(UiComponents.sectionHeading("Monitor a request",
                 "Enter the tracking code you received to see the latest status and update history."),
@@ -70,6 +74,10 @@ public final class gm_ui {
         center.add(lookup, BorderLayout.NORTH);
         center.add(result, BorderLayout.CENTER);
         page.add(center, BorderLayout.CENTER);
+        if (initialReference != null && !initialReference.isBlank()) {
+            reference.setText(initialReference);
+            searchRequest.run();
+        }
         return page;
     }
 

@@ -4,8 +4,12 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
@@ -15,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -33,7 +38,7 @@ public final class gs_ui {
                                 MembershipApplicationService applications,
                                 AccountService accounts,
                                 RbacService accessControl,
-                                String submittedBy, Runnable onSubmitted) {
+                                String submittedBy, Consumer<String> onSubmitted) {
         JPanel page = UiComponents.pageContainer();
         JPanel pageHeading = UiComponents.sectionHeading("Start a request",
                 "Choose a public service request or apply to become a Member.");
@@ -81,7 +86,7 @@ public final class gs_ui {
     }
 
     private static JPanel buildServiceForm(GuestRequestService requests, String submittedBy,
-                                           Runnable onSubmitted) {
+                                           Consumer<String> onSubmitted) {
         JPanel form = formCard();
         JPanel fields = new JPanel(new GridLayout(0, 2, 12, 12));
         fields.setOpaque(false);
@@ -108,7 +113,7 @@ public final class gs_ui {
                         "Tracking code: " + request.reference()
                                 + "\nKeep this code to check your request progress.",
                         "Request submitted", JOptionPane.INFORMATION_MESSAGE);
-                onSubmitted.run();
+                onSubmitted.accept(request.reference());
             } catch (IllegalArgumentException | SecurityException exception) {
                 showError(form, exception.getMessage());
             } catch (IOException exception) {
@@ -176,15 +181,7 @@ public final class gs_ui {
                         experience.getText(), skills.getText(), statement.getText(),
                         selectedResume[0], accounts);
                 MembershipApplication application = submission.application();
-                JOptionPane.showMessageDialog(form,
-                        "Your application was submitted for Admin review.\n\nApplication reference: "
-                                + application.reference()
-                                + "\n\nStandby account username: " + submission.username()
-                                + "\nStandby account password: " + submission.password()
-                                + "\n\nSave these credentials now. They are shown only once and let you "
-                                + "monitor or cancel this application. If approved, use your application "
-                                + "reference, email, and activation code to create a Member account.",
-                        "Application submitted", JOptionPane.INFORMATION_MESSAGE);
+                showMembershipSubmittedDialog(form, application, submission);
                 fullName.setText("");
                 email.setText("");
                 phone.setText("");
@@ -212,6 +209,53 @@ public final class gs_ui {
         form.add(new JScrollPane(fields), BorderLayout.CENTER);
         form.add(actions, BorderLayout.SOUTH);
         return form;
+    }
+
+    private static void showMembershipSubmittedDialog(JPanel parent,
+            MembershipApplication application, MembershipApplicationSubmission submission) {
+        JTextArea information = new JTextArea(
+                "Your application was submitted for Admin review.\n\n"
+                        + "Standby account username: " + submission.username()
+                        + "\nStandby account password: " + submission.password()
+                        + "\n\nSave these credentials now. They are shown only once and let you "
+                        + "monitor or cancel this application. If approved, use your application "
+                        + "reference, email, and activation code to create a Member account.",
+                7, 60);
+        information.setEditable(false);
+        information.setLineWrap(true);
+        information.setWrapStyleWord(true);
+        information.setOpaque(false);
+        JTextField reference = new JTextField(application.reference(), 20);
+        reference.setEditable(false);
+        reference.selectAll();
+        JLabel copyStatus = new JLabel("Save this reference to monitor your application.");
+        JPanel referencePanel = new JPanel(new BorderLayout(8, 0));
+        referencePanel.add(new JLabel("Application reference:"), BorderLayout.WEST);
+        referencePanel.add(reference, BorderLayout.CENTER);
+        JPanel message = new JPanel(new BorderLayout(0, 8));
+        message.add(information, BorderLayout.NORTH);
+        message.add(referencePanel, BorderLayout.CENTER);
+        message.add(copyStatus, BorderLayout.SOUTH);
+        Object[] options = {"Copy reference", "Done"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(parent, message, "Application submitted",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                    null, options, options[1]);
+            if (choice != 0) {
+                return;
+            }
+            try {
+                copyApplicationReferenceToClipboard(
+                        Toolkit.getDefaultToolkit().getSystemClipboard(), application.reference());
+                copyStatus.setText("Application reference copied to clipboard.");
+            } catch (IllegalStateException | SecurityException exception) {
+                copyStatus.setText("Copy unavailable. Select and copy the reference manually.");
+            }
+        }
+    }
+
+    static void copyApplicationReferenceToClipboard(Clipboard clipboard, String reference) {
+        clipboard.setContents(new StringSelection(reference), null);
     }
 
     private static JPanel formCard() {

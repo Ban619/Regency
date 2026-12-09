@@ -264,6 +264,10 @@ final class PortalFrame extends JFrame {
     }
 
     private void showPage(String page) {
+        showPage(page, null);
+    }
+
+    private void showPage(String page, String monitorReference) {
         if (!accessControl.canAccessPage(page)) {
             page = switch (accessControl.currentRole()) {
                 case APPLICANT -> "Applications";
@@ -306,9 +310,9 @@ final class PortalFrame extends JFrame {
         switch (page) {
             case "Submit request" -> screenHost.add(gs_ui.create(guestRequests,
                     membershipApplications, accounts, accessControl, user.username(),
-                    () -> showPage("Monitor requests")),
+                    reference -> showPage("Monitor requests", reference)),
                     BorderLayout.CENTER);
-            case "Monitor requests" -> screenHost.add(gm_ui.create(guestRequests),
+            case "Monitor requests" -> screenHost.add(gm_ui.create(guestRequests, monitorReference),
                     BorderLayout.CENTER);
             case "Request review" -> screenHost.add(gr_ui.create(guestRequests,
                     accessControl.hasPermission(Permission.PROCESS_GUEST_REQUESTS),

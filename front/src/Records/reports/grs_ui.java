@@ -1,5 +1,7 @@
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -54,10 +56,7 @@ public final class grs_ui {
                 PublicReport report = reports.submit(title.getText(),
                         (String) category.getSelectedItem(), locationEditorText(location),
                         details.getText(), contact.getText(), guestName);
-                JOptionPane.showMessageDialog(page,
-                        "Your report was sent to the Member review queue.\n\nReference: "
-                                + report.reference(),
-                        "Report submitted", JOptionPane.INFORMATION_MESSAGE);
+                showSubmittedDialog(page, report);
                 title.setText("");
                 location.setSelectedIndex(-1);
                 ((JTextField) location.getEditor().getEditorComponent()).setText("");
@@ -89,6 +88,39 @@ public final class grs_ui {
         JLabel label = UiComponents.fieldLabel(text);
         label.setHorizontalAlignment(SwingConstants.CENTER);
         return label;
+    }
+
+    private static void showSubmittedDialog(JPanel parent, PublicReport report) {
+        JTextField reference = new JTextField(report.reference(), 20);
+        reference.setEditable(false);
+        reference.selectAll();
+        JLabel copyStatus = new JLabel("Save this reference to check your report.");
+        JPanel message = new JPanel(new BorderLayout(0, 8));
+        message.add(new JLabel("Your report was sent to the Member review queue."),
+                BorderLayout.NORTH);
+        message.add(reference, BorderLayout.CENTER);
+        message.add(copyStatus, BorderLayout.SOUTH);
+        Object[] options = {"Copy reference", "Done"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(parent, message, "Report submitted",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                    null, options, options[1]);
+            if (choice != 0) {
+                return;
+            }
+            try {
+                copyReferenceToClipboard(Toolkit.getDefaultToolkit().getSystemClipboard(),
+                        report.reference());
+                copyStatus.setText("Reference copied to clipboard.");
+            } catch (IllegalStateException | SecurityException exception) {
+                copyStatus.setText("Copy unavailable. Select and copy the reference manually.");
+            }
+        }
+    }
+
+    static void copyReferenceToClipboard(java.awt.datatransfer.Clipboard clipboard,
+            String reference) {
+        clipboard.setContents(new StringSelection(reference), null);
     }
 
     private static JComboBox<String> searchableBarangayCombo() {

@@ -1,10 +1,7 @@
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.List;
-import java.util.function.Consumer;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -14,8 +11,7 @@ public final class AdminDashboardScreen {
     private AdminDashboardScreen() {}
 
     public static JPanel create(MembershipApplicationService applications, AccountService accounts,
-            LocalDocumentService documents, PortalData data, RbacService accessControl,
-            Consumer<String> onNavigate) {
+            LocalDocumentService documents, PortalData data, RbacService accessControl) {
         List<MembershipApplication> allApplications = applications.allApplications();
         long pendingApplications = allApplications.stream()
                 .filter(application -> application.status() == MembershipApplication.Status.SUBMITTED)
@@ -47,20 +43,10 @@ public final class AdminDashboardScreen {
                 "Latest retained portal events."), BorderLayout.NORTH);
         activity.add(new JScrollPane(recent), BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        actions.setOpaque(false);
-        addNavigationButton(actions, "Applications", onNavigate);
-        addNavigationButton(actions, "Account management", onNavigate);
-        addNavigationButton(actions, "Documents", onNavigate);
-        addNavigationButton(actions, "Activity log", onNavigate);
-        addNavigationButton(actions, "Admin settings", onNavigate);
-        addNavigationButton(actions, "Agency directory", onNavigate);
-
         JPanel center = new JPanel(new BorderLayout(0, 14));
         center.setOpaque(false);
         center.add(metrics, BorderLayout.NORTH);
         center.add(activity, BorderLayout.CENTER);
-        center.add(actions, BorderLayout.SOUTH);
         page.add(center, BorderLayout.CENTER);
         return page;
     }
@@ -78,10 +64,4 @@ public final class AdminDashboardScreen {
         return card;
     }
 
-    private static void addNavigationButton(JPanel parent, String page,
-            Consumer<String> onNavigate) {
-        JButton button = UiComponents.secondaryButton(page);
-        button.addActionListener(event -> onNavigate.accept(page));
-        parent.add(button);
-    }
 }

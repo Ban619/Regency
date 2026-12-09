@@ -1,7 +1,12 @@
 import java.awt.BorderLayout;
+import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -102,8 +108,8 @@ public final class al_ui {
         filterFields.setOpaque(false);
         filterFields.add(filterControl("User", userFilter));
         filterFields.add(filterControl("Action or detail", actionFilter));
-        filterFields.add(filterControl("From date (YYYY-MM-DD)", fromDate));
-        filterFields.add(filterControl("Through date (YYYY-MM-DD)", throughDate));
+        filterFields.add(filterControl("From (YYYY-MM-DD)", fromDate));
+        filterFields.add(filterControl("To (YYYY-MM-DD)", throughDate));
         filters.add(filterFields, BorderLayout.CENTER);
         filters.add(filterError, BorderLayout.SOUTH);
         JPanel content = new JPanel(new BorderLayout(0, 10));
@@ -149,19 +155,21 @@ public final class al_ui {
             display.setEditable(false);
             display.setFocusable(false);
             display.setToolTipText("Choose a date from the calendar");
+            display.setBackground(new Color(238, 240, 242));
             display.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(UiTheme.LINE),
                     BorderFactory.createEmptyBorder(8, 10, 8, 10)));
 
-            JButton calendarButton = new JButton("▦");
+            JButton calendarButton = new JButton(new CalendarIcon());
             calendarButton.setFont(UiTheme.BODY);
             calendarButton.setForeground(UiTheme.INK);
             calendarButton.setBackground(UiTheme.WHITE);
             calendarButton.setFocusPainted(false);
             calendarButton.setToolTipText("Open calendar");
+            calendarButton.getAccessibleContext().setAccessibleName("Open calendar");
             calendarButton.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(UiTheme.LINE),
-                    BorderFactory.createEmptyBorder(5, 10, 5, 10)));
+                    BorderFactory.createEmptyBorder(8, 9, 8, 9)));
             calendarButton.addActionListener(event -> showCalendar(calendarButton));
             add(display, BorderLayout.CENTER);
             add(calendarButton, BorderLayout.EAST);
@@ -221,7 +229,8 @@ public final class al_ui {
                 LocalDate selectedDate = month.withDayOfMonth(day);
                 JButton dayButton = new JButton(Integer.toString(day));
                 dayButton.setFont(UiTheme.BODY);
-                dayButton.setPreferredSize(new Dimension(34, 30));
+                dayButton.setPreferredSize(new Dimension(42, 32));
+                dayButton.setMargin(new java.awt.Insets(0, 0, 0, 0));
                 dayButton.setFocusPainted(false);
                 dayButton.setOpaque(true);
                 dayButton.setBackground(selectedDate.equals(date) ? UiTheme.TEAL : UiTheme.WHITE);
@@ -251,6 +260,40 @@ public final class al_ui {
             calendar.add(footer, BorderLayout.SOUTH);
             popup.add(calendar);
             popup.show(calendarButton, 0, calendarButton.getHeight());
+        }
+    }
+
+    private static final class CalendarIcon implements Icon {
+        private static final int SIZE = 14;
+
+        @Override
+        public int getIconWidth() {
+            return SIZE;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return SIZE;
+        }
+
+        @Override
+        public void paintIcon(java.awt.Component component, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g.translate(x, y);
+                g.setColor(UiTheme.INK);
+                g.setStroke(new BasicStroke(1.2f));
+                g.drawRoundRect(1, 2, 11, 10, 2, 2);
+                g.drawLine(1, 5, 12, 5);
+                g.drawLine(4, 0, 4, 4);
+                g.drawLine(9, 0, 9, 4);
+                g.fillRect(4, 7, 2, 2);
+                g.fillRect(8, 7, 2, 2);
+            } finally {
+                g.dispose();
+            }
         }
     }
 

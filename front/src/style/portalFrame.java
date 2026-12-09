@@ -333,7 +333,7 @@ final class PortalFrame extends JFrame {
                 }
             }
             case "Dashboard" -> screenHost.add(AdminDashboardScreen.create(
-                    membershipApplications, accounts, documents, data, accessControl, this::showPage),
+                    membershipApplications, accounts, documents, data, accessControl),
                     BorderLayout.CENTER);
             case "Account management" -> screenHost.add(AccountManagementScreen.create(
                     accounts, accessControl, user.username(), data,

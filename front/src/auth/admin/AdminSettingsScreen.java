@@ -53,7 +53,7 @@ public final class AdminSettingsScreen {
         localNotice.setFont(UiTheme.SMALL);
         localNotice.setForeground(UiTheme.MUTED);
         form.add(localNotice);
-        JButton save = UiComponents.primaryButton("Save settings");
+        JButton save = UiComponents.creationButton("Save settings");
         save.addActionListener(event -> {
             try {
                 settings.update(new AdminSettingsService.Settings(

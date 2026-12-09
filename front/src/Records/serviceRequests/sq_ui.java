@@ -1,8 +1,14 @@
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -17,8 +23,6 @@ public final class sq_ui {
         JPanel page = UiComponents.pageContainer();
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.add(UiComponents.sectionHeading("Service request queue",
-                "Track requests through open, in-progress, and resolved statuses"), BorderLayout.WEST);
         if (accessControl.hasPermission(Permission.CREATE_SERVICE_REQUESTS)) {
             JButton create = UiComponents.creationButton("+  New request");
             create.addActionListener(event -> createRequest(data, onChanged, accessControl));
@@ -26,12 +30,16 @@ public final class sq_ui {
         }
         page.add(header, BorderLayout.NORTH);
 
+        Map<String, String> citizenSurnames = new HashMap<>();
+        for (CitizenRecord citizen : data.citizenRecords()) {
+            citizenSurnames.put(citizen.recordId(), surname(citizen.fullName()));
+        }
         Object[][] rows = data.serviceRequests().stream().map(request -> new Object[]{
-                request.ticket(), request.citizenId(), request.service(), request.priority(),
-                request.status(), request.description()
+                request.ticket(), citizenSurnames.getOrDefault(request.citizenId(), "Unknown citizen"),
+                request.service(), request.priority(), request.status(), request.description()
         }).toArray(Object[][]::new);
         JTable table = UiComponents.table(new String[]{
-                "TICKET", "SAMPLE CITIZEN", "SERVICE", "PRIORITY", "STATUS", "DESCRIPTION"}, rows);
+                "TICKET", "CITIZEN", "SERVICE", "PRIORITY", "STATUS", "DESCRIPTION"}, rows);
         table.setRowHeight(48);
                 table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         page.add(new JScrollPane(table), BorderLayout.CENTER);
@@ -72,8 +80,19 @@ public final class sq_ui {
 
     private static void createRequest(PortalData data, Runnable onChanged, RbacService accessControl) {
         accessControl.requirePermission(Permission.CREATE_SERVICE_REQUESTS);
-        JComboBox<String> citizen = new JComboBox<>(data.citizenRecords().stream()
-                .map(record -> record.recordId() + " — " + record.fullName()).toArray(String[]::new));
+        List<CitizenRecord> citizens = data.citizenRecords();
+        JComboBox<CitizenRecord> citizen = new JComboBox<>(citizens.toArray(CitizenRecord[]::new));
+        citizen.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof CitizenRecord record) {
+                    setText(surname(record.fullName()));
+                }
+                return this;
+            }
+        });
         JComboBox<String> service = new JComboBox<>(new String[]{
                 "Certified copy request", "Record correction inquiry", "Appointment assistance",
                 "Document verification inquiry", "General registry question"});
@@ -82,7 +101,7 @@ public final class sq_ui {
         description.setLineWrap(true);
         description.setWrapStyleWord(true);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 10, 12));
-        form.add(UiComponents.fieldLabel("Sample citizen"));
+        form.add(UiComponents.fieldLabel("Citizen"));
         form.add(citizen);
         form.add(UiComponents.fieldLabel("Service"));
         form.add(service);
@@ -100,10 +119,23 @@ public final class sq_ui {
                     "Description required", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String selectedCitizen = (String) citizen.getSelectedItem();
-        String citizenId = selectedCitizen.substring(0, selectedCitizen.indexOf(" — "));
-        data.createServiceRequest(citizenId, (String) service.getSelectedItem(),
+        CitizenRecord selectedCitizen = (CitizenRecord) citizen.getSelectedItem();
+        if (selectedCitizen == null) {
+            JOptionPane.showMessageDialog(null, "Select a citizen for this request.",
+                    "Citizen required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        data.createServiceRequest(selectedCitizen.recordId(), (String) service.getSelectedItem(),
                 description.getText().trim(), (String) priority.getSelectedItem());
         onChanged.run();
+    }
+
+    private static String surname(String fullName) {
+        String[] parts = fullName.trim().split("\\s+");
+        int surnameIndex = parts.length - 1;
+        if (surnameIndex > 0 && parts[surnameIndex].matches("\\d+")) {
+            surnameIndex--;
+        }
+        return parts[surnameIndex];
     }
 }

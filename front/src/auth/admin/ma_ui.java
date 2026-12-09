@@ -44,7 +44,7 @@ public final class ma_ui {
         search.setFont(UiTheme.BODY);
         search.setToolTipText("Search by reference, applicant, email, or status");
         JComboBox<String> statusFilter = new JComboBox<>(new String[]{
-                "All statuses", MembershipApplication.Status.SUBMITTED.label(),
+                "All Status", MembershipApplication.Status.SUBMITTED.label(),
                 MembershipApplication.Status.APPROVED.label(),
                 MembershipApplication.Status.REJECTED.label(),
                 MembershipApplication.Status.CLAIMED.label()});
@@ -55,7 +55,7 @@ public final class ma_ui {
                 filters.add(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(query)));
             }
             String status = (String) statusFilter.getSelectedItem();
-            if (status != null && !status.equals("All statuses")) {
+            if (status != null && !status.equals("All Status")) {
                 filters.add(RowFilter.regexFilter("^"
                         + java.util.regex.Pattern.quote(status) + "$", 3));
             }

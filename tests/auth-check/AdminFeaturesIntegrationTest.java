@@ -87,7 +87,9 @@ public final class AdminFeaturesIntegrationTest {
         settings.update(new AdminSettingsService.Settings(90, true, false, false));
         settings = new AdminSettingsService(settingsFile, access);
         check(settings.current().auditRetentionDays() == 90
-                        && !settings.current().allowApplicantCancellation(),
+                        && settings.current().requireRejectionNote()
+                        && !settings.current().allowApplicantCancellation()
+                        && !settings.current().showDecisionNotifications(),
                 "Admin settings did not persist.");
         AuditLogService auditLog = new AuditLogService(
                 storage.resolve("activity-log.db"), access, settings);
@@ -109,19 +111,27 @@ public final class AdminFeaturesIntegrationTest {
                 storage.resolve("membership-applications").resolve("resumes"), access, settings);
         LocalDocumentService documents = new LocalDocumentService(storage.resolve("documents"), access);
         JPanel dashboard = AdminDashboardScreen.create(applications, accounts, documents,
-                adminData, access, ignored -> {});
+                adminData, access);
         check(dashboard != null, "Dashboard could not be created.");
         check(!containsText(dashboard, "Admin dashboard")
                         && !containsText(dashboard, "Backup and restore"),
                 "Dashboard contains a duplicate heading or removed backup action.");
+        check(!containsText(dashboard, "Applications")
+                        && !containsText(dashboard, "Account management")
+                        && !containsText(dashboard, "Documents")
+                        && !containsText(dashboard, "Activity log")
+                        && !containsText(dashboard, "Admin settings")
+                        && !containsText(dashboard, "Agency directory"),
+                "Dashboard duplicates links available in the main navigation.");
         JPanel agencyDirectory = AgencyDirectoryScreen.create(adminData.agencies());
         check(containsText(agencyDirectory, "Search agencies"),
                 "Admin agency directory search is missing.");
         check(AccountManagementScreen.create(accounts, access, "admin01", adminData,
                         () -> {}) != null,
                 "Account-management page could not be created.");
-        check(AdminSettingsScreen.create(settings, adminData, "admin01", () -> {}) != null,
-                "Admin settings page could not be created.");
+        JPanel adminSettings = AdminSettingsScreen.create(settings, adminData, "admin01", () -> {});
+        check(adminSettings != null && containsText(adminSettings, "Save settings"),
+                "Admin settings page or its save action could not be created.");
         check(ma_ui.create(applications, settings, "admin01", adminData, () -> {}) != null,
                 "Admin application-review page could not be created.");
         JPanel activityLog = al_ui.create(adminData.auditEvents());
@@ -129,8 +139,8 @@ public final class AdminFeaturesIntegrationTest {
                 "Persistent activity-log page could not be created.");
         check(containsText(activityLog, "User")
                         && containsText(activityLog, "Action or detail")
-                        && containsText(activityLog, "From date (YYYY-MM-DD)")
-                        && containsText(activityLog, "Through date (YYYY-MM-DD)"),
+                                && containsText(activityLog, "From (YYYY-MM-DD)")
+                                && containsText(activityLog, "To (YYYY-MM-DD)"),
                 "Activity-log filters are missing visible labels.");
         check(countButtonsWithToolTip(activityLog, "Open calendar") == 2,
                 "Activity-log date filters are missing calendar controls.");

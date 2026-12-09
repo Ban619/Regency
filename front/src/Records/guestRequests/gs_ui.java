@@ -106,13 +106,10 @@ public final class gs_ui {
                 PublicServiceRequest request = requests.submit(
                         (PublicServiceRequest.Type) type.getSelectedItem(), applicant.getText(),
                         contact.getText(), details.getText(), submittedBy);
+                showServiceSubmittedDialog(form, request);
                 applicant.setText("");
                 contact.setText("");
                 details.setText("");
-                JOptionPane.showMessageDialog(form,
-                        "Tracking code: " + request.reference()
-                                + "\nKeep this code to check your request progress.",
-                        "Request submitted", JOptionPane.INFORMATION_MESSAGE);
                 onSubmitted.accept(request.reference());
             } catch (IllegalArgumentException | SecurityException exception) {
                 showError(form, exception.getMessage());
@@ -211,6 +208,34 @@ public final class gs_ui {
         return form;
     }
 
+    private static void showServiceSubmittedDialog(JPanel parent, PublicServiceRequest request) {
+        JTextField trackingCode = new JTextField(request.reference(), 20);
+        trackingCode.setEditable(false);
+        trackingCode.selectAll();
+        JLabel copyStatus = new JLabel("Save this code to check your request progress.");
+        JPanel message = new JPanel(new BorderLayout(0, 8));
+        message.add(new JLabel("Your request was submitted successfully."),
+                BorderLayout.NORTH);
+        message.add(trackingCode, BorderLayout.CENTER);
+        message.add(copyStatus, BorderLayout.SOUTH);
+        Object[] options = {"Copy tracking code", "Done"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(parent, message, "Request submitted",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                    null, options, options[1]);
+            if (choice != 0) {
+                return;
+            }
+            try {
+                copyTrackingCodeToClipboard(
+                        Toolkit.getDefaultToolkit().getSystemClipboard(), request.reference());
+                copyStatus.setText("Tracking code copied to clipboard.");
+            } catch (IllegalStateException | SecurityException exception) {
+                copyStatus.setText("Copy unavailable. Select and copy the tracking code manually.");
+            }
+        }
+    }
+
     private static void showMembershipSubmittedDialog(JPanel parent,
             MembershipApplication application, MembershipApplicationSubmission submission) {
         JTextArea information = new JTextArea(
@@ -255,7 +280,15 @@ public final class gs_ui {
     }
 
     static void copyApplicationReferenceToClipboard(Clipboard clipboard, String reference) {
-        clipboard.setContents(new StringSelection(reference), null);
+        copyTextToClipboard(clipboard, reference);
+    }
+
+    static void copyTrackingCodeToClipboard(Clipboard clipboard, String trackingCode) {
+        copyTextToClipboard(clipboard, trackingCode);
+    }
+
+    private static void copyTextToClipboard(Clipboard clipboard, String text) {
+        clipboard.setContents(new StringSelection(text), null);
     }
 
     private static JPanel formCard() {

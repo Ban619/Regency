@@ -103,8 +103,13 @@ public final class AdminFeaturesIntegrationTest {
                 "Audit history persistence or retention failed.");
         PortalData adminData = new PortalData(access, settings, auditLog, "admin01");
         adminData.recordAdminAction("Disabled account", "member01", "admin01");
+        access.setCurrentRole(Role.MEMBER);
+        new PortalData(access, settings, auditLog, "member01").createReport(
+                "Member report", "member01", "Coordination", "LOW", "Member report summary.");
+        access.setCurrentRole(Role.ADMIN);
         auditLog = new AuditLogService(storage.resolve("activity-log.db"), access, settings);
-        check(auditLog.events().get(0).action().equals("Disabled account"),
+        check(auditLog.events().stream()
+                        .anyMatch(event -> event.action().equals("Disabled account")),
                 "Admin actions did not persist in the audit history.");
         MembershipApplicationService applications = new MembershipApplicationService(
                 storage.resolve("membership-applications.db"),
@@ -113,6 +118,8 @@ public final class AdminFeaturesIntegrationTest {
         JPanel dashboard = AdminDashboardScreen.create(applications, accounts, documents,
                 adminData, access);
         check(dashboard != null, "Dashboard could not be created.");
+        check("1".equals(metricValue(dashboard, "Reports from Members")),
+                "Dashboard did not count the report submitted by a Member.");
         check(!containsText(dashboard, "Admin dashboard")
                         && !containsText(dashboard, "Backup and restore"),
                 "Dashboard contains a duplicate heading or removed backup action.");
@@ -192,6 +199,7 @@ public final class AdminFeaturesIntegrationTest {
                 || component instanceof JButton button && text.equals(button.getText())) {
             return true;
         }
+
         if (component instanceof Container container) {
             for (Component child : container.getComponents()) {
                 if (containsText(child, text)) {
@@ -200,6 +208,25 @@ public final class AdminFeaturesIntegrationTest {
             }
         }
         return false;
+    }
+
+    private static String metricValue(Component component, String caption) {
+        if (component instanceof JLabel label && caption.equals(label.getText())) {
+            for (Component sibling : label.getParent().getComponents()) {
+                if (sibling instanceof JLabel value && value != label) {
+                    return value.getText();
+                }
+            }
+        }
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                String value = metricValue(child, caption);
+                if (value != null) {
+                    return value;
+                }
+            }
+        }
+        return null;
     }
 
     private static int countButtonsWithToolTip(Component component, String tooltip) {

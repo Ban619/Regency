@@ -2,6 +2,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -18,16 +20,24 @@ public final class AdminDashboardScreen {
                 .count();
         List<AccountService.AccountSummary> allAccounts = accounts.accountSummaries(accessControl);
         long activeAccounts = allAccounts.stream().filter(AccountService.AccountSummary::active).count();
+        Set<String> memberUsernames = allAccounts.stream()
+                .filter(account -> account.role() == Role.MEMBER)
+                .map(AccountService.AccountSummary::username)
+                .collect(Collectors.toSet());
         List<ManagedDocument> allDocuments = documents.documents();
         long documentsUnderReview = allDocuments.stream()
                 .filter(document -> document.status() == ManagedDocument.Status.UNDER_REVIEW).count();
         List<AuditEvent> events = data.auditEvents();
+        long memberReports = events.stream()
+                .filter(event -> "Added report".equals(event.action()))
+                .filter(event -> memberUsernames.contains(event.user()))
+                .count();
 
         JPanel page = UiComponents.pageContainer();
         JPanel metrics = new JPanel(new GridLayout(1, 4, 10, 0));
         metrics.setOpaque(false);
         metrics.add(metric(Long.toString(pendingApplications), "Applications pending", UiTheme.TEAL));
-        metrics.add(metric(Integer.toString(allApplications.size()), "Total applications", UiTheme.INK));
+        metrics.add(metric(Long.toString(memberReports), "Reports from Members", UiTheme.INK));
         metrics.add(metric(activeAccounts + " / " + allAccounts.size(), "Active accounts", UiTheme.TEAL));
         metrics.add(metric(Long.toString(documentsUnderReview), "Documents under review",
                 new Color(177, 91, 73)));

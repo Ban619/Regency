@@ -3,8 +3,8 @@ public final class Appointment {
     private final String citizenId;
     private final String applicantName;
     private final String requestReference;
-    private final String service;
-    private final String slot;
+    private String service;
+    private String slot;
     private final RbacService accessControl;
     private String status;
 
@@ -34,6 +34,11 @@ public final class Appointment {
     public String slot() { return slot; }
     public String status() { return status; }
     public boolean isCancelled() { return status.equals("CANCELLED"); }
+    public void update(String service, String slot) {
+        accessControl.requirePermission(Permission.UPDATE_APPOINTMENTS);
+        this.service = service;
+        this.slot = slot;
+    }
     public void cancel() {
         accessControl.requirePermission(Permission.CANCEL_APPOINTMENTS);
         status = "CANCELLED";

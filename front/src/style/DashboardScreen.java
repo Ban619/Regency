@@ -1,3 +1,5 @@
+import java.util.ArrayList;
+import java.util.Locale;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -31,7 +33,15 @@ public final class DashboardScreen {
 
     private DashboardScreen() {}
 
-    public static JPanel create(PortalData data, RbacService accessControl, Consumer<String> onNavigate) {
+    public static JPanel create(PortalData data, LocalDocumentService documents,
+                                RbacService accessControl, Consumer<String> onNavigate) {
+        return create(data, documents, null, accessControl, onNavigate);
+    }
+
+    public static JPanel create(PortalData data, LocalDocumentService documents,
+                                PublicReportService publicReports, RbacService accessControl,
+                                Consumer<String> onNavigate) {
+        PendingSummary pendingSummary = pendingSummary(data, documents, accessControl);
         JPanel page = new JPanel(new BorderLayout(0, 12));
         page.setBackground(UiTheme.CANVAS);
         page.setBorder(BorderFactory.createEmptyBorder(9, 20, 16, 20));
@@ -53,12 +63,12 @@ public final class DashboardScreen {
         constraints.gridx = 1;
         constraints.weightx = 0.58;
         constraints.insets = new Insets(0, 0, 0, 10);
-        columns.add(buildReportsColumn(data, onNavigate), constraints);
+        columns.add(buildReportsColumn(publicReports, accessControl), constraints);
 
         constraints.gridx = 2;
         constraints.weightx = 0.22;
         constraints.insets = new Insets(0, 0, 0, 0);
-        columns.add(buildTaskColumn(data, accessControl, onNavigate), constraints);
+        columns.add(buildTaskColumn(data, pendingSummary, accessControl, onNavigate), constraints);
         page.add(columns, BorderLayout.CENTER);
         return page;
     }
@@ -106,13 +116,11 @@ public final class DashboardScreen {
         metrics.setOpaque(false);
         metrics.setLayout(new BoxLayout(metrics, BoxLayout.Y_AXIS));
         int agencyCount = data.agencies().size();
-        int connectedCount = data.connectedAgencyCount();
-        metrics.add(partnerMetric(String.valueOf(agencyCount), "Active Partners",
-                "Response partners in directory", UiTheme.TEAL));
+        metrics.add(partnerMetric(String.valueOf(agencyCount), "Listed Agencies",
+            "Reference directory", UiTheme.TEAL));
         metrics.add(Box.createVerticalStrut(7));
-        metrics.add(partnerMetric(connectedCount + " / " + agencyCount, "Connected",
-                "Connection health rating: " + (agencyCount == 0 ? 0 : connectedCount * 100 / agencyCount) + "%",
-                BLUE));
+        metrics.add(partnerMetric("Not connected", "Live status",
+            "No external agency feed", BLUE));
         card.add(metrics, BorderLayout.CENTER);
         return card;
     }
@@ -164,49 +172,56 @@ public final class DashboardScreen {
         return card;
     }
 
-    private static JPanel buildReportsColumn(PortalData data, Consumer<String> onNavigate) {
+    private static JPanel buildReportsColumn(PublicReportService publicReports,
+                                             RbacService accessControl) {
+        List<PublicReport> reports = publicReports != null
+                && accessControl.hasPermission(Permission.REVIEW_PUBLIC_REPORTS)
+                ? publicReports.allReports() : List.of();
         JPanel panel = UiComponents.card(new BorderLayout(0, 7));
         panel.setBorder(cardBorder(11, 11, 10, 11));
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
         heading.add(smallHeading("Recent Reports & Submissions"), BorderLayout.WEST);
-        heading.add(new JLabel(data.reports().size() + " submissions"), BorderLayout.EAST);
+        heading.add(new JLabel(reports.size() + " submissions"), BorderLayout.EAST);
 
         JPanel reportList = new ReportListPanel();
-        boolean[] highPriorityOnly = {false};
+        boolean[] followUpOnly = {false};
         Runnable refreshReports = () -> {
             reportList.removeAll();
-            List<Report> reports = data.reports().stream()
-                    .filter(report -> !highPriorityOnly[0] || report.priority().equals("HIGH"))
+            List<PublicReport> visibleReports = reports.stream()
+                    .filter(report -> !followUpOnly[0] || requiresFollowUp(report))
                     .toList();
-            for (Report report : reports) {
-                reportList.add(reportCard(report));
+            for (PublicReport report : visibleReports) {
+                reportList.add(publicReportCard(report));
                 reportList.add(Box.createVerticalStrut(7));
             }
-            if (reports.isEmpty()) {
-                reportList.add(new JLabel("No reports match this filter."));
+            if (visibleReports.isEmpty()) {
+                reportList.add(new JLabel(reports.isEmpty()
+                        ? "No Citizen reports have been submitted yet."
+                        : "No reports require follow-up."));
             }
             reportList.revalidate();
             reportList.repaint();
         };
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
         filters.setOpaque(false);
-        JButton allReports = filterButton("All Submissions (" + data.reports().size() + ")", true);
-        JButton highReports = filterButton("High Priority (" + countPriority(data, "HIGH") + ")", false);
+        long followUpCount = reports.stream().filter(DashboardScreen::requiresFollowUp).count();
+        JButton allReports = filterButton("All Submissions (" + reports.size() + ")", true);
+        JButton followUpReports = filterButton("Requires Follow-up (" + followUpCount + ")", false);
         allReports.addActionListener(event -> {
-            highPriorityOnly[0] = false;
+            followUpOnly[0] = false;
             setFilterSelected(allReports, true);
-            setFilterSelected(highReports, false);
+            setFilterSelected(followUpReports, false);
             refreshReports.run();
         });
-        highReports.addActionListener(event -> {
-            highPriorityOnly[0] = true;
+        followUpReports.addActionListener(event -> {
+            followUpOnly[0] = true;
             setFilterSelected(allReports, false);
-            setFilterSelected(highReports, true);
+            setFilterSelected(followUpReports, true);
             refreshReports.run();
         });
         filters.add(allReports);
-        filters.add(highReports);
+        filters.add(followUpReports);
         JPanel north = new JPanel();
         north.setOpaque(false);
         north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
@@ -228,11 +243,12 @@ public final class DashboardScreen {
         return panel;
     }
 
-    private static long countPriority(PortalData data, String priority) {
-        return data.reports().stream().filter(report -> report.priority().equals(priority)).count();
+    private static boolean requiresFollowUp(PublicReport report) {
+        return report.status() == PublicReport.Status.SUBMITTED
+                || report.status() == PublicReport.Status.UNDER_REVIEW;
     }
 
-    private static JPanel reportCard(Report report) {
+    private static JPanel publicReportCard(PublicReport report) {
         JPanel card = new JPanel(new BorderLayout(8, 4));
         card.setBackground(UiTheme.WHITE);
         card.setBorder(BorderFactory.createCompoundBorder(
@@ -251,11 +267,11 @@ public final class DashboardScreen {
         JLabel title = new JLabel(report.title());
         title.setFont(new Font("Segoe UI", Font.BOLD, 9));
         title.setForeground(UiTheme.INK);
-        JLabel source = new JLabel(report.source() + "  ·  " + report.category());
+        JLabel source = new JLabel(report.location() + "  ·  " + report.category());
         source.setFont(new Font("Segoe UI", Font.PLAIN, 7));
         source.setForeground(UiTheme.MUTED);
         JLabel summary = new JLabel("<html><div style='width:270px'>"
-                + escapeHtml(report.summary()) + "</div></html>");
+            + escapeHtml(report.details()) + "</div></html>");
         summary.setFont(new Font("Segoe UI", Font.PLAIN, 8));
         summary.setForeground(UiTheme.INK);
         details.add(title);
@@ -264,12 +280,16 @@ public final class DashboardScreen {
         details.add(summary);
         card.add(details, BorderLayout.CENTER);
 
-        JLabel priority = new JLabel(report.priority());
+        JLabel priority = new JLabel(report.status().label());
         priority.setOpaque(true);
         priority.setForeground(UiTheme.WHITE);
         priority.setFont(new Font("Segoe UI", Font.BOLD, 7));
         priority.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));
-        priority.setBackground(priorityColor(report.priority()));
+        priority.setBackground(switch (report.status()) {
+            case SUBMITTED -> ORANGE;
+            case UNDER_REVIEW -> BLUE;
+            case RESOLVED, CLOSED -> UiTheme.TEAL;
+        });
         card.add(priority, BorderLayout.EAST);
         card.setAlignmentX(JPanel.LEFT_ALIGNMENT);
         return card;
@@ -307,8 +327,8 @@ public final class DashboardScreen {
         }
     }
 
-    private static JPanel buildTaskColumn(PortalData data, RbacService accessControl,
-                                          Consumer<String> onNavigate) {
+    private static JPanel buildTaskColumn(PortalData data, PendingSummary pendingSummary,
+                                          RbacService accessControl, Consumer<String> onNavigate) {
         JPanel panel = UiComponents.card(new BorderLayout(0, 8));
         panel.setBorder(cardBorder(10, 10, 10, 10));
         JPanel heading = new JPanel();
@@ -317,7 +337,7 @@ public final class DashboardScreen {
         heading.add(smallHeading("⌁  TASK PULSE"));
         JPanel countRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 3));
         countRow.setOpaque(false);
-        JLabel open = new JLabel("Open Actions: " + data.openTaskCount());
+        JLabel open = new JLabel("Open Actions: " + pendingSummary.totalCount());
         open.setFont(new Font("Segoe UI", Font.BOLD, 10));
         open.setForeground(UiTheme.INK);
         JLabel note = new JLabel("Requires Follow-up");
@@ -331,11 +351,12 @@ public final class DashboardScreen {
         JPanel content = new JPanel();
         content.setOpaque(false);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.add(new TrendChart());
+        content.add(new TrendChart(pendingSummary.counts(),
+            new String[]{"Tasks", "Registry", "Service", "Docs"}));
         content.add(Box.createVerticalStrut(7));
         content.add(connectedSummary(data, onNavigate));
         content.add(Box.createVerticalStrut(8));
-        content.add(pendingTasks(data, accessControl, onNavigate));
+        content.add(pendingTasks(pendingSummary, accessControl, onNavigate));
         panel.add(content, BorderLayout.CENTER);
         return panel;
     }
@@ -348,8 +369,8 @@ public final class DashboardScreen {
                 BorderFactory.createEmptyBorder(6, 7, 6, 7)));
         JLabel icon = new JLabel("●");
         icon.setForeground(UiTheme.TEAL);
-        JLabel text = new JLabel("<html><b>" + data.connectedAgencyCount() + " Agencies Active</b><br>"
-                + "<small>Requires response from partner teams</small></html>");
+        JLabel text = new JLabel("<html><b>Partner directory · " + data.agencies().size()
+            + " agencies</b><br><small>Live status is not connected</small></html>");
         text.setFont(new Font("Segoe UI", Font.PLAIN, 8));
         text.setForeground(UiTheme.INK);
         summary.add(icon, BorderLayout.WEST);
@@ -357,7 +378,7 @@ public final class DashboardScreen {
         return summary;
     }
 
-    private static JPanel pendingTasks(PortalData data, RbacService accessControl,
+    private static JPanel pendingTasks(PendingSummary pendingSummary, RbacService accessControl,
                                        Consumer<String> onNavigate) {
         JPanel pending = UiComponents.card(new BorderLayout(0, 6));
         pending.setBorder(BorderFactory.createCompoundBorder(
@@ -367,7 +388,7 @@ public final class DashboardScreen {
         title.setOpaque(false);
         title.add(smallHeading("PENDING TASKS & FOLLOW-UPS"), BorderLayout.WEST);
         if (accessControl.hasPermission(Permission.VIEW_TASKS)) {
-            JButton viewAll = UiComponents.textButton("All");
+            JButton viewAll = UiComponents.textButton("Tasks");
             viewAll.addActionListener(event -> onNavigate.accept("Task"));
             title.add(viewAll, BorderLayout.EAST);
         }
@@ -376,24 +397,94 @@ public final class DashboardScreen {
         JPanel tasks = new JPanel();
         tasks.setOpaque(false);
         tasks.setLayout(new BoxLayout(tasks, BoxLayout.Y_AXIS));
-        List<CoordinationTask> openTasks = data.overviewTasks();
-        for (CoordinationTask task : openTasks) {
-            tasks.add(taskRow(task));
+        for (PendingItem item : pendingSummary.previewItems()) {
+            tasks.add(taskRow(item));
+        }
+        if (pendingSummary.previewItems().isEmpty()) {
+            tasks.add(new JLabel("No pending items."));
         }
         pending.add(tasks, BorderLayout.CENTER);
         return pending;
     }
 
-    private static JPanel taskRow(CoordinationTask task) {
+    private static PendingSummary pendingSummary(PortalData data, LocalDocumentService documents,
+                                                RbacService accessControl) {
+        List<PendingItem> tasks = new ArrayList<>();
+        int taskCount = 0;
+        if (accessControl.hasPermission(Permission.VIEW_TASKS)
+                || accessControl.hasPermission(Permission.VIEW_TASK_SUMMARY)) {
+            taskCount = data.openTaskCount();
+            List<CoordinationTask> visibleTasks = accessControl.hasPermission(Permission.VIEW_TASKS)
+                    ? data.tasks() : data.overviewTasks();
+            for (CoordinationTask task : visibleTasks) {
+                if (!task.isComplete()) {
+                    tasks.add(new PendingItem("Task", task.title(),
+                        task.barangay() + " · " + task.owner(),
+                            "Due: " + friendlyDue(task.due()), task.status()));
+                }
+            }
+        }
+
+        List<PendingItem> registry = new ArrayList<>();
+        if (accessControl.hasPermission(Permission.VIEW_CITIZENS)) {
+            data.citizenRecords().stream()
+                    .filter(record -> {
+                        String status = record.status().toUpperCase(Locale.ROOT);
+                        return status.startsWith("NEW") || status.startsWith("UNDER REVIEW");
+                    })
+                    .forEach(record -> registry.add(new PendingItem("Civil Registry",
+                            "Review " + record.recordType(), record.fullName() + " · " + record.recordId(),
+                            record.status(), record.status())));
+        }
+
+        List<PendingItem> serviceRequests = new ArrayList<>();
+        if (accessControl.hasPermission(Permission.VIEW_SERVICE_REQUESTS)) {
+            data.serviceRequests().stream()
+                    .filter(request -> !request.status().equalsIgnoreCase("RESOLVED"))
+                    .forEach(request -> serviceRequests.add(new PendingItem("Service Requests",
+                            request.service(), request.ticket() + " · " + request.priority() + " priority",
+                            request.status(), request.status())));
+        }
+
+        List<PendingItem> documentReviews = new ArrayList<>();
+        if (accessControl.hasPermission(Permission.VIEW_DOCUMENT_REVIEW)) {
+            documents.documents().stream()
+                    .filter(document -> document.status() != ManagedDocument.Status.COMPLETED)
+                    .forEach(document -> documentReviews.add(new PendingItem("Documents",
+                            document.documentType() + " review",
+                            document.caseReference().isBlank()
+                                    ? document.applicantName()
+                                    : document.applicantName() + " · " + document.caseReference(),
+                            document.status().label(), document.status().name())));
+        }
+
+        List<List<PendingItem>> sources = List.of(tasks, registry, serviceRequests, documentReviews);
+        List<PendingItem> preview = new ArrayList<>();
+        for (List<PendingItem> source : sources) {
+            if (!source.isEmpty()) {
+                preview.add(source.get(0));
+            }
+        }
+        for (List<PendingItem> source : sources) {
+            for (int index = 1; index < source.size() && preview.size() < 4; index++) {
+                preview.add(source.get(index));
+            }
+        }
+        return new PendingSummary(List.copyOf(preview), new int[]{taskCount, registry.size(),
+                serviceRequests.size(), documentReviews.size()});
+    }
+
+    private static JPanel taskRow(PendingItem item) {
         JPanel row = new JPanel(new BorderLayout(4, 0));
         row.setOpaque(false);
         JLabel dot = new JLabel("●");
-        dot.setForeground(task.status().equals("IN PROGRESS") ? ORANGE : UiTheme.TEAL);
-        JLabel title = new JLabel("<html><b>" + escapeHtml(task.title()) + "</b><br><small>"
-                + escapeHtml(task.owner()) + "</small></html>");
+        dot.setForeground(item.status().equals("IN PROGRESS")
+                || item.status().contains("REVIEW") ? ORANGE : UiTheme.TEAL);
+        JLabel title = new JLabel("<html><b>" + escapeHtml(item.title()) + "</b><br><small>"
+                + escapeHtml(item.source() + " · " + item.details()) + "</small></html>");
         title.setFont(new Font("Segoe UI", Font.PLAIN, 8));
         title.setForeground(UiTheme.INK);
-        JLabel due = new JLabel("Due: " + friendlyDue(task.due()));
+        JLabel due = new JLabel(item.indicator());
         due.setFont(new Font("Segoe UI", Font.PLAIN, 7));
         due.setForeground(UiTheme.MUTED);
         row.add(dot, BorderLayout.WEST);
@@ -401,6 +492,15 @@ public final class DashboardScreen {
         row.add(due, BorderLayout.EAST);
         row.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 0));
         return row;
+    }
+
+    private record PendingItem(String source, String title, String details,
+                               String indicator, String status) {}
+
+    private record PendingSummary(List<PendingItem> previewItems, int[] counts) {
+        private int totalCount() {
+            return counts[0] + counts[1] + counts[2] + counts[3];
+        }
     }
 
     private static String friendlyDue(String due) {
@@ -439,14 +539,6 @@ public final class DashboardScreen {
                 BorderFactory.createEmptyBorder(top, left, bottom, right));
     }
 
-    private static Color priorityColor(String priority) {
-        return switch (priority) {
-            case "HIGH" -> new Color(225, 77, 77);
-            case "MEDIUM" -> ORANGE;
-            default -> BLUE;
-        };
-    }
-
     private static String escapeHtml(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
@@ -475,10 +567,12 @@ public final class DashboardScreen {
     }
 
     private static final class TrendChart extends JPanel {
-        private final int[] values = {3, 5, 4, 7, 6, 9, 8};
-        private final String[] days = {"05", "06", "07", "08", "09", "10", "11"};
+        private final int[] values;
+        private final String[] labels;
 
-        private TrendChart() {
+        private TrendChart(int[] values, String[] labels) {
+            this.values = values.clone();
+            this.labels = labels.clone();
             setOpaque(false);
             setPreferredSize(new Dimension(250, 104));
             setMinimumSize(new Dimension(120, 94));
@@ -493,6 +587,10 @@ public final class DashboardScreen {
             int right = Math.max(left + 10, getWidth() - 10);
             int top = 14;
             int bottom = getHeight() - 20;
+            int maximum = 1;
+            for (int value : values) {
+                maximum = Math.max(maximum, value);
+            }
             g.setColor(new Color(236, 241, 245));
             for (int i = 0; i < 4; i++) {
                 int y = top + i * (bottom - top) / 3;
@@ -502,8 +600,8 @@ public final class DashboardScreen {
             int[] x = new int[values.length];
             int[] y = new int[values.length];
             for (int i = 0; i < values.length; i++) {
-                x[i] = left + i * (right - left) / (values.length - 1);
-                y[i] = bottom - values[i] * (bottom - top) / 10;
+                x[i] = left + i * (right - left) / Math.max(1, values.length - 1);
+                y[i] = bottom - values[i] * (bottom - top) / maximum;
             }
             Polygon area = new Polygon(x, y, x.length);
             area.addPoint(right, bottom);
@@ -519,8 +617,8 @@ public final class DashboardScreen {
             for (int i = 0; i < x.length; i++) {
                 g.fillOval(x[i] - 3, y[i] - 3, 6, 6);
                 g.setColor(UiTheme.MUTED);
-                int labelWidth = g.getFontMetrics().stringWidth(days[i]);
-                g.drawString(days[i], x[i] - labelWidth / 2, getHeight() - 4);
+                int labelWidth = g.getFontMetrics().stringWidth(labels[i]);
+                g.drawString(labels[i], x[i] - labelWidth / 2, getHeight() - 4);
                 g.setColor(UiTheme.TEAL);
             }
             g.dispose();

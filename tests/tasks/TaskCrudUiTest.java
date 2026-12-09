@@ -1,9 +1,13 @@
 import java.awt.Component;
 import java.awt.Container;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 public final class TaskCrudUiTest {
@@ -13,6 +17,29 @@ public final class TaskCrudUiTest {
         RbacService access = RbacService.load();
         access.setCurrentRole(Role.MEMBER);
         PortalData data = new PortalData(access);
+        check(data.tasks().stream().allMatch(task -> data.barangays().contains(task.barangay())),
+            "Every task should reference a Barangay from the directory.");
+        DatePickerField dueDate = new DatePickerField(
+            DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH));
+        dueDate.setDate(LocalDate.of(2026, 12, 15));
+        check(dueDate.getDate().equals(LocalDate.of(2026, 12, 15))
+                && dueDate.getText().equals("15 Dec 2026"),
+            "Task due-date picker should display the selected date in task format.");
+        check(!containsTextInput(dueDate) && containsCalendarButton(dueDate),
+            "Task due date should be a calendar dropdown, not a text input.");
+        dueDate.setDate(null);
+        check(dueDate.getText().isEmpty(), "Clearing the date picker should clear its value.");
+        check("Assessment must not be blank.".equals(tk_ui.taskInputError(
+                "", "Barangay 1", "DSWD", LocalDate.now())),
+            "An empty Assessment should be rejected with the requested field name.");
+        check("Lead / owner must not be blank.".equals(tk_ui.taskInputError(
+                "Flood assessment", "Barangay 1", " ", LocalDate.now())),
+            "An empty task lead should be rejected.");
+        check("Due date must not be blank.".equals(tk_ui.taskInputError(
+                "Flood assessment", "Barangay 1", "DSWD", null)),
+            "An empty due date should be rejected.");
+        check(tk_ui.taskInputError("Flood assessment", "Barangay 1", "DSWD", LocalDate.now()) == null,
+            "Complete task form data should pass validation.");
         AtomicInteger refreshes = new AtomicInteger();
         JPanel[] page = new JPanel[1];
         SwingUtilities.invokeAndWait(() -> {
@@ -20,6 +47,8 @@ public final class TaskCrudUiTest {
             JTable table = findTable(page[0]);
             check(table.getRowCount() == data.tasks().size(),
                     "Task page does not display all tasks.");
+                check("BARANGAY".equals(table.getColumnName(1)),
+                    "Task table should show each task's Barangay association.");
             JButton create = findButton(page[0], "+  New task");
             check(create.isVisible(),
                     "Create task control is missing.");
@@ -50,6 +79,35 @@ public final class TaskCrudUiTest {
             }
         }
         throw new AssertionError("Task table was not found.");
+    }
+
+    private static boolean containsTextInput(Component component) {
+        if (component instanceof JTextField) {
+            return true;
+        }
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                if (containsTextInput(child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsCalendarButton(Component component) {
+        if (component instanceof JButton button
+                && "Open calendar".equals(button.getToolTipText())) {
+            return true;
+        }
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                if (containsCalendarButton(child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static JTable findTableOrNull(Component component) {

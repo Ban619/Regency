@@ -81,7 +81,7 @@ public final class cr_ui {
         content.setOpaque(false);
         content.add(search, BorderLayout.NORTH);
         content.add(new JScrollPane(table), BorderLayout.CENTER);
-        JLabel notice = new JLabel("Records are fictional samples, kept only in memory for this session.");
+        JLabel notice = new JLabel("Member-entered Civil Registry records for this session.");
         notice.setFont(UiTheme.SMALL);
         notice.setForeground(UiTheme.MUTED);
         content.add(notice, BorderLayout.SOUTH);
@@ -107,17 +107,17 @@ public final class cr_ui {
         JComboBox<String> type = new JComboBox<>(new String[]{
                 "Birth record", "Marriage record", "Death record", "Other registry record"});
         JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 10, 12));
-        form.add(UiComponents.fieldLabel("Sample name"));
+        form.add(UiComponents.fieldLabel("Citizen full name"));
         form.add(name);
         form.add(UiComponents.fieldLabel("Record type"));
         form.add(type);
-        int result = JOptionPane.showConfirmDialog(null, form, "Add synthetic registry record",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        int result = JOptionPane.showConfirmDialog(null, form, "Add Civil Registry record",
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) {
             return;
         }
         if (name.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(null, "Enter a sample name to create the record.",
+            JOptionPane.showMessageDialog(null, "Enter the citizen's name to create the record.",
                     "Name required", JOptionPane.WARNING_MESSAGE);
             return;
         }

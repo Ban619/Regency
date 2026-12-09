@@ -20,6 +20,8 @@ public final class RolePermissions {
                 Permission.VIEW_OVERVIEW,
                 Permission.VIEW_APPOINTMENTS,
                 Permission.BOOK_APPOINTMENTS,
+                Permission.UPDATE_APPOINTMENTS,
+                Permission.DELETE_APPOINTMENTS,
                 Permission.CANCEL_APPOINTMENTS,
                 Permission.VIEW_REPORTS,
                 Permission.CREATE_REPORTS,

@@ -33,7 +33,9 @@ public final class ap_ui {
             "Certified copy request",
             "Record correction inquiry",
             "Marriage record inquiry",
-            "General registry consultation"
+            "General registry consultation",
+            "Appointment assistance",
+            "Document verification inquiry"
     };
     private static final LocalTime[] APPOINTMENT_TIMES = {
             LocalTime.of(9, 0),
@@ -112,7 +114,7 @@ public final class ap_ui {
                 BorderFactory.createEmptyBorder(7, 10, 7, 10)));
         search.setToolTipText("Search by appointment, citizen, request code, service, time, or status");
         JComboBox<String> statusFilter = new JComboBox<>(
-                new String[]{"All statuses", "BOOKED", "CANCELLED"});
+            new String[]{"All Status", "BOOKED", "CANCELLED"});
         statusFilter.setFont(UiTheme.BODY);
         JLabel resultCount = new JLabel();
         resultCount.setFont(UiTheme.SMALL);
@@ -127,7 +129,7 @@ public final class ap_ui {
                 filters.add(RowFilter.regexFilter("(?i)" + Pattern.quote(query)));
             }
             String selectedStatus = (String) statusFilter.getSelectedItem();
-            if (selectedStatus != null && !selectedStatus.equals("All statuses")) {
+            if (selectedStatus != null && !selectedStatus.equals("All Status")) {
                 filters.add(RowFilter.regexFilter("^" + Pattern.quote(selectedStatus) + "$", 5));
             }
             sorter.setRowFilter(filters.isEmpty() ? null : RowFilter.andFilter(filters));
@@ -165,14 +167,21 @@ public final class ap_ui {
 
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        if (accessControl.hasPermission(Permission.CANCEL_APPOINTMENTS)) {
+        boolean canCancel = accessControl.hasPermission(Permission.CANCEL_APPOINTMENTS);
+        boolean canEdit = accessControl.hasPermission(Permission.UPDATE_APPOINTMENTS);
+        boolean canDelete = accessControl.hasPermission(Permission.DELETE_APPOINTMENTS);
+        if (canCancel || canEdit || canDelete) {
             JLabel selectionHint = new JLabel("Select appointments; use Shift to select a range");
             selectionHint.setFont(UiTheme.SMALL);
             selectionHint.setForeground(UiTheme.MUTED);
-            JPanel cancelActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            cancelActions.setOpaque(false);
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            actions.setOpaque(false);
             JButton cancelButton = UiComponents.secondaryButton("Cancel selected");
             cancelButton.setEnabled(false);
+            JButton editButton = UiComponents.secondaryButton("Edit selected");
+            editButton.setEnabled(false);
+            JButton deleteButton = UiComponents.secondaryButton("Delete selected");
+            deleteButton.setEnabled(false);
             table.getSelectionModel().addListSelectionListener(event -> {
                 if (event.getValueIsAdjusting()) {
                     return;
@@ -182,12 +191,20 @@ public final class ap_ui {
                         ? "Select appointments; use Shift to select a range"
                         : selectedCount + " selected");
                 cancelButton.setEnabled(hasBookedSelection(table, appointments));
+                editButton.setEnabled(selectedCount == 1 && hasBookedSelection(table, appointments));
+                deleteButton.setEnabled(selectedCount > 0);
             });
             cancelButton.addActionListener(event ->
                     cancelSelectedAppointments(table, page, data, onChanged));
-            cancelActions.add(cancelButton);
+                editButton.addActionListener(event ->
+                    editSelectedAppointment(table, page, data, onChanged));
+                deleteButton.addActionListener(event ->
+                    deleteSelectedAppointments(table, page, data, onChanged));
+                if (canCancel) actions.add(cancelButton);
+                if (canEdit) actions.add(editButton);
+                if (canDelete) actions.add(deleteButton);
             footer.add(selectionHint, BorderLayout.WEST);
-            footer.add(cancelActions, BorderLayout.EAST);
+                footer.add(actions, BorderLayout.EAST);
         }
         JPanel bottom = new JPanel(new BorderLayout(0, 10));
         bottom.setOpaque(false);
@@ -264,6 +281,82 @@ public final class ap_ui {
         }
     }
 
+    private static void editSelectedAppointment(JTable table, JPanel page,
+            PortalData data, Runnable onChanged) {
+        if (table.getSelectedRowCount() != 1) {
+            return;
+        }
+        int modelRow = table.convertRowIndexToModel(table.getSelectedRow());
+        List<Appointment> appointments = data.appointments();
+        if (modelRow < 0 || modelRow >= appointments.size()) {
+            return;
+        }
+        Appointment appointment = appointments.get(modelRow);
+        JComboBox<String> service = new JComboBox<>(SERVICES);
+        service.setSelectedItem(appointment.service());
+        List<String> available = availableSlots(data);
+        appointments.stream()
+                .filter(existing -> existing != appointment && !existing.isCancelled())
+                .map(Appointment::slot)
+                .forEach(available::remove);
+        available.add(0, appointment.slot());
+        JComboBox<String> slot = new JComboBox<>(available.toArray(String[]::new));
+        slot.setSelectedItem(appointment.slot());
+
+        JPanel form = new JPanel(new GridLayout(0, 2, 10, 12));
+        form.add(UiComponents.fieldLabel("Citizen / applicant"));
+        form.add(new JLabel(appointment.applicantName()));
+        form.add(UiComponents.fieldLabel("Service"));
+        form.add(service);
+        form.add(UiComponents.fieldLabel("Appointment slot"));
+        form.add(slot);
+        int result = JOptionPane.showConfirmDialog(page, form, "Edit appointment",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (result != JOptionPane.OK_OPTION) {
+            return;
+        }
+        runAppointmentAction(page, () -> data.updateAppointment(appointment,
+                (String) service.getSelectedItem(), (String) slot.getSelectedItem()), onChanged);
+    }
+
+    private static void deleteSelectedAppointments(JTable table, JPanel page,
+            PortalData data, Runnable onChanged) {
+        List<Appointment> toDelete = selectedAppointments(table, data);
+        if (toDelete.isEmpty()) {
+            return;
+        }
+        int result = JOptionPane.showConfirmDialog(page,
+                "Permanently delete " + toDelete.size() + " selected appointment(s)?",
+                "Confirm appointment deletion", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (result != JOptionPane.YES_OPTION) {
+            return;
+        }
+        runAppointmentAction(page, () -> toDelete.forEach(data::deleteAppointment), onChanged);
+    }
+
+    private static List<Appointment> selectedAppointments(JTable table, PortalData data) {
+        List<Appointment> appointments = data.appointments();
+        List<Appointment> selected = new ArrayList<>();
+        for (int viewRow : table.getSelectedRows()) {
+            int modelRow = table.convertRowIndexToModel(viewRow);
+            if (modelRow >= 0 && modelRow < appointments.size()) {
+                selected.add(appointments.get(modelRow));
+            }
+        }
+        return selected;
+    }
+
+    private static void runAppointmentAction(JPanel page, Runnable action, Runnable onChanged) {
+        try {
+            action.run();
+            onChanged.run();
+        } catch (IllegalArgumentException | SecurityException exception) {
+            JOptionPane.showMessageDialog(page, exception.getMessage(),
+                    "Appointment not saved", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private static void showBookingDialog(PortalData data, Runnable onChanged, RbacService accessControl) {
         showBookingDialog(data, onChanged, accessControl, null);
         }
@@ -274,17 +367,36 @@ public final class ap_ui {
         showBookingDialog(data, onChanged, accessControl, request);
         }
 
+        public static void scheduleForServiceRequest(PortalData data, Runnable onChanged,
+            RbacService accessControl, ServiceRequest request, String applicantName) {
+        accessControl.requirePermission(Permission.BOOK_APPOINTMENTS);
+        showLinkedBookingDialog(data, onChanged, accessControl, applicantName,
+            request.ticket(), serviceForServiceRequest(request.service()));
+        }
+
         private static void showBookingDialog(PortalData data, Runnable onChanged,
             RbacService accessControl, PublicServiceRequest request) {
+        if (request == null) {
+            showLinkedBookingDialog(data, onChanged, accessControl, null, null, null);
+            return;
+        }
+        showLinkedBookingDialog(data, onChanged, accessControl, request.applicantName(),
+                request.reference(), serviceForRequest(request));
+        }
+
+        private static void showLinkedBookingDialog(PortalData data, Runnable onChanged,
+                RbacService accessControl, String applicantName, String requestReference,
+                String requestedService) {
         accessControl.requirePermission(Permission.BOOK_APPOINTMENTS);
-        JComboBox<String> citizen = request == null
+        boolean linkedRequest = requestReference != null;
+        JComboBox<String> citizen = !linkedRequest
             ? new JComboBox<>(data.citizenRecords().stream()
                 .map(record -> record.recordId() + " — " + record.fullName())
                 .toArray(String[]::new))
             : null;
         JComboBox<String> service = new JComboBox<>(SERVICES);
-        if (request != null) {
-            service.setSelectedItem(serviceForRequest(request));
+        if (requestedService != null) {
+            service.setSelectedItem(requestedService);
         }
 
         List<String> available = availableSlots(data);
@@ -303,14 +415,14 @@ public final class ap_ui {
         JComboBox<String> slot = new JComboBox<>(available.toArray(String[]::new));
 
         JPanel form = new JPanel(new GridLayout(0, 2, 10, 12));
-        if (request == null) {
-            form.add(UiComponents.fieldLabel("Sample citizen"));
+        if (!linkedRequest) {
+            form.add(UiComponents.fieldLabel("Citizen"));
             form.add(citizen);
         } else {
             form.add(UiComponents.fieldLabel("Applicant"));
-            form.add(new JLabel(request.applicantName()));
-            form.add(UiComponents.fieldLabel("Request tracking code"));
-            form.add(new JLabel(request.reference()));
+            form.add(new JLabel(applicantName));
+            form.add(UiComponents.fieldLabel("Request reference"));
+            form.add(new JLabel(requestReference));
         }
         form.add(UiComponents.fieldLabel("Service"));
         form.add(service);
@@ -327,12 +439,12 @@ public final class ap_ui {
             return;
         }
 
-        if (request == null) {
+        if (!linkedRequest) {
             String selectedCitizen = (String) citizen.getSelectedItem();
             if (selectedCitizen == null) {
                 JOptionPane.showMessageDialog(
                         null,
-                        "No sample citizens are available.",
+                        "No Civil Registry citizens are available. Add a registry record first.",
                         "No citizen available",
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
@@ -343,7 +455,7 @@ public final class ap_ui {
                     (String) service.getSelectedItem(),
                     (String) slot.getSelectedItem());
         } else {
-            data.bookAppointmentForRequest(request.reference(), request.applicantName(),
+            data.bookAppointmentForRequest(requestReference, applicantName,
                     (String) service.getSelectedItem(), (String) slot.getSelectedItem());
         }
         onChanged.run();
@@ -354,6 +466,13 @@ public final class ap_ui {
             case BIRTH_CERTIFICATE, MARRIAGE_CERTIFICATE, DEATH_CERTIFICATE -> "Certified copy request";
             case HEARING -> "Appointment assistance";
             case RECORD_CHANGE -> "Record correction inquiry";
+        };
+    }
+
+    private static String serviceForServiceRequest(String service) {
+        return switch (service) {
+            case "General registry question" -> "General registry consultation";
+            default -> service;
         };
     }
 

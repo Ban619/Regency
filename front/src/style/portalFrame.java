@@ -13,7 +13,6 @@ import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
 
 final class PortalFrame extends JFrame {
     private final RbacService accessControl;
@@ -32,12 +31,10 @@ final class PortalFrame extends JFrame {
     private final JPanel pageHeading = new JPanel();
     private final JLabel pageTitle = new JLabel();
     private final JLabel pageSubtitle = new JLabel();
-    private final JTextField globalSearch = new JTextField();
     private final AuthenticatedUser user;
     private final AccountService accounts;
     private final Runnable onSignOut;
     private String currentPage = "Overview";
-    private String reportSearch = "";
     private PortalSidebar navigation;
     private boolean assistantOpen;
 
@@ -208,18 +205,6 @@ final class PortalFrame extends JFrame {
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         tools.setOpaque(false);
-        globalSearch.setPreferredSize(new Dimension(220, 28));
-        globalSearch.setVisible(accessControl.hasPermission(Permission.VIEW_REPORTS));
-        globalSearch.setFont(UiTheme.SMALL);
-        globalSearch.setForeground(UiTheme.INK);
-        globalSearch.setToolTipText("Search reports");
-        globalSearch.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(67, 82, 101)),
-                BorderFactory.createEmptyBorder(5, 9, 5, 9)));
-        globalSearch.addActionListener(event -> {
-            reportSearch = globalSearch.getText().trim();
-            showPage("Reports");
-        });
         JPanel profile = new JPanel(new BorderLayout(6, 0));
         profile.setOpaque(false);
         JLabel initials = new JLabel(user.initials(), JLabel.CENTER);
@@ -257,7 +242,6 @@ final class PortalFrame extends JFrame {
                 BorderFactory.createLineBorder(new Color(67, 82, 101)),
                 BorderFactory.createEmptyBorder(2, 5, 2, 8)));
 
-        tools.add(globalSearch);
         tools.add(profile);
         bar.add(tools, BorderLayout.EAST);
         return bar;
@@ -368,15 +352,16 @@ final class PortalFrame extends JFrame {
                     accessControl.hasPermission(Permission.CREATE_CITIZENS),
                     () -> showPage("Civil registry")),
                     BorderLayout.CENTER);
-            case "Service requests" -> screenHost.add(sq_ui.create(data, accessControl,
-                    () -> showPage("Service requests")),
+                    case "Service requests" -> screenHost.add(sq_ui.create(data, documents,
+                        user.username(), guestRequests, accessControl, this::showPage),
                     BorderLayout.CENTER);
             case "Documents" -> screenHost.add(dc_ui.create(documents, accessControl, user.username(),
                     () -> showPage("Documents")),
                     BorderLayout.CENTER);
             case "Activity log" -> screenHost.add(al_ui.create(data.auditEvents()),
                     BorderLayout.CENTER);
-            default -> screenHost.add(DashboardScreen.create(data, accessControl, this::showPage),
+                default -> screenHost.add(DashboardScreen.create(
+                    data, documents, publicReports, accessControl, this::showPage),
                     BorderLayout.CENTER);
         }
         screenHost.revalidate();

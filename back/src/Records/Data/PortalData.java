@@ -171,7 +171,9 @@ public final class PortalData {
             citizenRecords.add(new CitizenRecord(citizenId, fullName,
                     randomItem(recordTypes), date, recordStatus));
 
-            String taskStatus = index % 5 == 4 ? "COMPLETE" : randomItem(taskStatuses);
+            String taskStatus = index == 0 ? "OPEN"
+                    : index == 1 ? "IN PROGRESS"
+                    : index % 5 == 4 ? "COMPLETE" : randomItem(taskStatuses);
             tasks.add(new CoordinationTask("Demo: " + randomItem(taskTitles)
                     + " #" + (index + 1) + " / " + randomItem(locations),
                     allBarangays.get(randomInt(0, allBarangays.size())),

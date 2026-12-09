@@ -1,5 +1,6 @@
 public final class CoordinationTask {
     private String title;
+    private String barangay;
     private String owner;
     private String due;
     private final RbacService accessControl;
@@ -7,7 +8,13 @@ public final class CoordinationTask {
 
     public CoordinationTask(String title, String owner, String due, String status,
                             RbacService accessControl) {
+        this(title, CdoBarangays.all().get(0), owner, due, status, accessControl);
+    }
+
+    public CoordinationTask(String title, String barangay, String owner, String due, String status,
+                            RbacService accessControl) {
         this.title = title;
+        this.barangay = barangay;
         this.owner = owner;
         this.due = due;
         this.status = status;
@@ -22,6 +29,10 @@ public final class CoordinationTask {
         return owner;
     }
 
+    public String barangay() {
+        return barangay;
+    }
+
     public String due() {
         return due;
     }
@@ -31,12 +42,18 @@ public final class CoordinationTask {
     }
 
     public void update(String title, String owner, String due, String status) {
+        update(title, barangay, owner, due, status);
+    }
+
+    public void update(String title, String barangay, String owner, String due, String status) {
         accessControl.requirePermission(Permission.UPDATE_TASKS);
         String updatedTitle = requiredText(title, "Task title");
+        String updatedBarangay = requiredText(barangay, "Barangay");
         String updatedOwner = requiredText(owner, "Task owner");
         String updatedDue = requiredText(due, "Due date");
         String updatedStatus = validStatus(status);
         this.title = updatedTitle;
+        this.barangay = updatedBarangay;
         this.owner = updatedOwner;
         this.due = updatedDue;
         this.status = updatedStatus;

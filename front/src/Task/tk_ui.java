@@ -1,7 +1,11 @@
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -14,6 +18,8 @@ import javax.swing.ListSelectionModel;
 
 public final class tk_ui {
     private static final String[] STATUSES = {"OPEN", "IN PROGRESS", "COMPLETE"};
+    private static final DateTimeFormatter TASK_DATE =
+            DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH);
 
     private tk_ui() {}
 
@@ -45,10 +51,10 @@ public final class tk_ui {
 
         List<CoordinationTask> tasks = data.tasks();
         Object[][] rows = tasks.stream().map(task -> new Object[]{
-                task.title(), task.owner(), task.due(), task.status()
+            task.title(), task.barangay(), task.owner(), task.due(), task.status()
         }).toArray(Object[][]::new);
         JTable table = UiComponents.table(
-                new String[]{"TASK", "LEAD", "DUE DATE", "STATUS"}, rows);
+            new String[]{"TASK", "BARANGAY", "LEAD", "DUE DATE", "STATUS"}, rows);
         table.setRowHeight(42);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         page.add(new JScrollPane(table), BorderLayout.CENTER);
@@ -127,36 +133,99 @@ public final class tk_ui {
             Runnable onChanged) {
         boolean creating = existing == null;
         JTextField title = new JTextField(creating ? "" : existing.title());
+        JComboBox<String> barangay = new JComboBox<>(data.barangays().toArray(String[]::new));
+        if (!creating) {
+            barangay.setSelectedItem(existing.barangay());
+        }
         JTextField owner = new JTextField(creating ? "" : existing.owner());
-        JTextField due = new JTextField(creating ? "" : existing.due());
+        DatePickerField due = new DatePickerField(TASK_DATE);
+        due.setPreferredSize(new Dimension(260, 40));
+        if (!creating) {
+            due.setDate(taskDueDate(existing.due()));
+        }
         JComboBox<String> status = new JComboBox<>(STATUSES);
         status.setSelectedItem(creating ? "OPEN" : existing.status());
+        JLabel validationMessage = new JLabel(" ");
+        validationMessage.setForeground(new java.awt.Color(175, 58, 58));
+        validationMessage.setFont(UiTheme.SMALL);
 
         JPanel form = new JPanel(new GridLayout(0, 2, 10, 10));
-        form.add(UiComponents.fieldLabel("Task title"));
+        form.add(UiComponents.fieldLabel("Assessment"));
         form.add(title);
+        form.add(UiComponents.fieldLabel("Barangay"));
+        form.add(barangay);
         form.add(UiComponents.fieldLabel("Lead / owner"));
         form.add(owner);
         form.add(UiComponents.fieldLabel("Due date"));
         form.add(due);
         form.add(UiComponents.fieldLabel("Status"));
         form.add(status);
+        form.add(new JLabel(" "));
+        form.add(validationMessage);
 
-        int answer = JOptionPane.showConfirmDialog(parent, form,
-                creating ? "Create task" : "Edit task",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (answer != JOptionPane.OK_OPTION) {
-            return;
-        }
-        runTaskAction(parent, () -> {
-            if (creating) {
-                data.createTask(title.getText(), owner.getText(), due.getText(),
-                        (String) status.getSelectedItem());
-            } else {
-                data.updateTask(existing, title.getText(), owner.getText(), due.getText(),
-                        (String) status.getSelectedItem());
+        while (true) {
+            int answer = JOptionPane.showConfirmDialog(parent, form,
+                    creating ? "Create task" : "Edit task",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (answer != JOptionPane.OK_OPTION) {
+                return;
             }
-        }, onChanged);
+            String error = taskInputError(title.getText(), (String) barangay.getSelectedItem(),
+                    owner.getText(), due.getDate());
+            if (error != null) {
+                validationMessage.setText(error);
+                continue;
+            }
+            try {
+                if (creating) {
+                    data.createTask(title.getText(), (String) barangay.getSelectedItem(),
+                            owner.getText(), formatTaskDate(due.getDate()),
+                            (String) status.getSelectedItem());
+                } else {
+                    data.updateTask(existing, title.getText(), (String) barangay.getSelectedItem(),
+                            owner.getText(), formatTaskDate(due.getDate()),
+                            (String) status.getSelectedItem());
+                }
+                onChanged.run();
+                return;
+            } catch (IllegalArgumentException | SecurityException exception) {
+                validationMessage.setText(exception.getMessage());
+            }
+        }
+    }
+
+    static String taskInputError(String assessment, String barangay, String owner, LocalDate due) {
+        if (assessment == null || assessment.isBlank()) {
+            return "Assessment must not be blank.";
+        }
+        if (barangay == null || barangay.isBlank()) {
+            return "Barangay must not be blank.";
+        }
+        if (owner == null || owner.isBlank()) {
+            return "Lead / owner must not be blank.";
+        }
+        if (due == null) {
+            return "Due date must not be blank.";
+        }
+        return null;
+    }
+
+    private static LocalDate taskDueDate(String due) {
+        if (due.startsWith("Today")) {
+            return LocalDate.now();
+        }
+        if (due.startsWith("Yesterday")) {
+            return LocalDate.now().minusDays(1);
+        }
+        try {
+            return LocalDate.parse(due, TASK_DATE);
+        } catch (java.time.format.DateTimeParseException exception) {
+            return LocalDate.now();
+        }
+    }
+
+    private static String formatTaskDate(LocalDate date) {
+        return date == null ? "" : date.format(TASK_DATE);
     }
 
     private static void runTaskAction(JPanel parent, Runnable action, Runnable onChanged) {

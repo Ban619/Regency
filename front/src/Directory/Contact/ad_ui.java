@@ -13,6 +13,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.*;
+import java.awt.*;
 
 public final class ad_ui {
     private ad_ui() {}
@@ -34,9 +36,10 @@ public final class ad_ui {
         toolbar.add(count, BorderLayout.EAST);
 
         JPanel cards = new JPanel();
+        JPanel panel = new JPanel();
         ImageIcon icon = new ImageIcon("C:\\Users\\Complab2-113\\Documents\\Ayuban\\Regency\\front\\img");
             JLabel image = new JLabel(icon);
-        cards.add(image);
+        panel.add(image);
         cards.setOpaque(true);
         cards.setBackground(UiTheme.CANVAS);
         cards.setLayout(new BoxLayout(cards, BoxLayout.Y_AXIS));

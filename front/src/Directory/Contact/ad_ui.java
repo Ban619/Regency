@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -33,6 +34,9 @@ public final class ad_ui {
         toolbar.add(count, BorderLayout.EAST);
 
         JPanel cards = new JPanel();
+        ImageIcon icon = new ImageIcon("C:\\Users\\Complab2-113\\Documents\\Ayuban\\Regency\\front\\img");
+            JLabel image = new JLabel(icon);
+        cards.add(image);
         cards.setOpaque(true);
         cards.setBackground(UiTheme.CANVAS);
         cards.setLayout(new BoxLayout(cards, BoxLayout.Y_AXIS));

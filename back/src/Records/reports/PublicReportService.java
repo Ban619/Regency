@@ -11,6 +11,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class PublicReportService {
     private static final String HEADER = "#NICA-PUBLIC-REPORTS-1";
@@ -29,6 +30,49 @@ public final class PublicReportService {
 
     public static List<String> categories() {
         return CATEGORIES;
+    }
+
+    public synchronized void ensureDemoData(int minimumCount) throws IOException {
+        if (minimumCount < 1) {
+            throw new IllegalArgumentException("The demo report count must be positive.");
+        }
+        List<PublicReport> updated = reports.stream()
+                .filter(report -> !report.title().startsWith("[DEMO]"))
+                .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+        int demoCount = Math.max(0, minimumCount - updated.size());
+        String[] locations = {"Patag", "Carmen", "Macasandig", "Lapasan", "Kauswagan",
+                "Balulang", "Iponan", "Gusa", "Nazareth", "Canitoan"};
+        String[] subjects = {"community access", "service coordination", "public safety",
+                "registry follow-up", "document assistance"};
+        for (int index = 0; index < demoCount; index++) {
+            String reference;
+            do {
+                reference = createReference();
+            } while (containsReference(updated, reference));
+            PublicReport.Status status = PublicReport.Status.values()[
+                    ThreadLocalRandom.current().nextInt(PublicReport.Status.values().length)];
+            String location = locations[ThreadLocalRandom.current().nextInt(locations.length)];
+            String subject = subjects[ThreadLocalRandom.current().nextInt(subjects.length)];
+            String timestamp = LocalDateTime.now().minusHours(
+                    ThreadLocalRandom.current().nextInt(24 * 30)).toString();
+            updated.add(new PublicReport(reference,
+                    "[DEMO] " + subject + " update " + String.format("%02d", index + 1),
+                    CATEGORIES.get(ThreadLocalRandom.current().nextInt(CATEGORIES.size())),
+                    location + " (demo area)",
+                    "Synthetic demonstration report about " + subject + " in " + location
+                            + ". Demo reference " + ThreadLocalRandom.current().nextInt(1000, 10000)
+                            + "; not a real incident.",
+                    "", "Demo Citizen " + String.format("%02d", index + 1),
+                    List.of(new PublicReport.Event(status, timestamp,
+                            "Synthetic demo record; status varies each launch."))));
+        }
+        save(updated);
+        reports.clear();
+        reports.addAll(updated);
+    }
+
+    private static boolean containsReference(List<PublicReport> entries, String reference) {
+        return entries.stream().anyMatch(report -> report.reference().equals(reference));
     }
 
     public synchronized PublicReport submit(String title, String category, String location,

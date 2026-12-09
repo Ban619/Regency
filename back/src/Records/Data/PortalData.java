@@ -1,7 +1,9 @@
 import java.time.format.DateTimeFormatter;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class PortalData {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
@@ -118,140 +120,110 @@ public final class PortalData {
         this.adminSettings = adminSettings;
         this.auditLog = auditLog;
         this.currentUsername = currentUsername == null ? "" : currentUsername.trim();
-        reports.add(new Report("RPT-2408", "Regional weather disruption update", "OCD - Region IV-A",
-                "Situation Update", "HIGH", "Today, 09:42",
-                "Regional partners report localized flooding and transport delays after sustained rainfall. " +
-                        "Agencies are coordinating public advisories and resource availability."));
-        reports.add(new Report("RPT-2407", "Inter-agency health response status", "Department of Health",
-                "Coordination", "MEDIUM", "Today, 08:15",
-                "Health offices shared current response capacity and requested updated points of contact " +
-                        "for the next coordination call."));
-        reports.add(new Report("RPT-2406", "Coastal community assistance request", "DSWD Field Office",
-                "Resource Request", "HIGH", "Yesterday, 16:30",
-                "A partner office requested a consolidated view of available relief supplies and delivery " +
-                        "windows for affected coastal communities."));
-        reports.add(new Report("RPT-2405", "Weekly partner coordination notes", "NICA Coordination Desk",
-                "Meeting Notes", "LOW", "Yesterday, 11:05",
-                "Working group leads reviewed open actions, confirmed next week's meeting schedule, and " +
-                        "identified items requiring agency follow-up."));
-        reports.add(new Report("RPT-2404", "Public information alignment", "Department of Foreign Affairs",
-                "Coordination", "MEDIUM", "10 Nov 2026, 14:20",
-                "Partner communications teams are aligning public-facing information and escalation contacts."));
-        reports.add(new Report("RPT-2403", "River monitoring and flood readiness", "PAGASA - Hydrology Desk",
-                "Situation Update", "HIGH", "10 Nov 2026, 10:10",
-                "Sample monitoring notes identify communities for routine readiness checks. Local focal points " +
-                        "are asked to confirm public advisory channels and report any access constraints."));
-        reports.add(new Report("RPT-2402", "Relief inventory coordination summary", "Philippine Red Cross",
-                "Resource Request", "MEDIUM", "09 Nov 2026, 15:40",
-                "Partner organizations are comparing sample relief inventory totals and delivery windows " +
-                        "to reduce duplicate dispatches in the exercise."));
-        reports.add(new Report("RPT-2401", "School facility readiness checklist", "Department of Education",
-                "Situation Update", "LOW", "09 Nov 2026, 11:25",
-                "Education partners shared a fictional checklist covering facility access, contact-tree " +
-                        "confirmation, and continuity planning."));
-        reports.add(new Report("RPT-2400", "Transport access and route status", "Department of Transportation",
-                "Coordination", "MEDIUM", "08 Nov 2026, 16:05",
-                "The exercise coordination desk is collecting route status updates and requests partners " +
-                        "to flag planned service interruptions."));
-        reports.add(new Report("RPT-2399", "Community health capacity snapshot", "Department of Health",
-                "Situation Update", "HIGH", "08 Nov 2026, 09:30",
-                "Fictional partner updates summarize available response capacity and identify details that " +
-                        "should be confirmed during the next coordination briefing."));
-        reports.add(new Report("RPT-2398", "Partner meeting actions and decisions", "NICA Coordination Desk",
-                "Meeting Notes", "LOW", "07 Nov 2026, 14:15",
-                "Working group leads reviewed open exercise actions, assigned follow-ups, and confirmed " +
-                        "the next partner check-in."));
-        tasks.add(new CoordinationTask("Confirm regional focal points", "OCD - Region IV-A",
-                "Today, 14:00", "IN PROGRESS", accessControl));
-        tasks.add(new CoordinationTask("Consolidate relief availability", "DSWD Field Office",
-                "Today, 16:30", "OPEN", accessControl));
-        tasks.add(new CoordinationTask("Share updated health capacity brief", "Department of Health",
-                "12 Nov 2026", "OPEN", accessControl));
-        tasks.add(new CoordinationTask("Confirm flood advisory distribution list", "PAGASA - Hydrology Desk",
-                "13 Nov 2026", "OPEN", accessControl));
-        tasks.add(new CoordinationTask("Review sample relief delivery schedule", "Philippine Red Cross",
-                "13 Nov 2026", "IN PROGRESS", accessControl));
-        tasks.add(new CoordinationTask("Share school-facility readiness summary", "Department of Education",
-                "14 Nov 2026", "OPEN", accessControl));
-        tasks.add(new CoordinationTask("Validate exercise transport route updates", "Department of Transportation",
-                "14 Nov 2026", "OPEN", accessControl));
-        tasks.add(new CoordinationTask("Circulate partner meeting action notes", "NICA Coordination Desk",
-                "15 Nov 2026", "COMPLETE", accessControl));
-        tasks.add(new CoordinationTask("Confirm community health briefing attendees", "Department of Health",
-                "15 Nov 2026", "OPEN", accessControl));
-        auditEvents.add(new AuditEvent("Today, 09:42", "G. 8", "Viewed report", "RPT-2408"));
-        auditEvents.add(new AuditEvent("Today, 09:18", "A. Reyes", "Updated action item", "Confirm regional focal points"));
-        auditEvents.add(new AuditEvent("Today, 08:15", "G. 8", "Added report", "RPT-2407"));
-        auditEvents.add(new AuditEvent("Yesterday, 16:30", "J. Cruz", "Added report", "RPT-2406"));
-        auditEvents.add(new AuditEvent("Yesterday, 15:10", "G. 8", "Viewed report", "RPT-2405"));
-        auditEvents.add(new AuditEvent("Yesterday, 13:45", "A. Reyes", "Updated agency contact", "Department of Health"));
-        auditEvents.add(new AuditEvent("10 Nov 2026, 14:20", "G. 8", "Added report", "RPT-2404"));
-        auditEvents.add(new AuditEvent("10 Nov 2026, 11:35", "J. Cruz", "Shared coordination note", "Weekly partner meeting"));
-        auditEvents.add(new AuditEvent("10 Nov 2026, 09:05", "A. Reyes", "Viewed agency directory", "43 participating agencies"));
-        auditEvents.add(new AuditEvent("09 Nov 2026, 16:40", "G. 8", "Updated service ticket", "SR-2002 / IN PROGRESS"));
-        auditEvents.add(new AuditEvent("09 Nov 2026, 15:10", "J. Cruz", "Booked appointment", "APT-1001 / SAMPLE-1001"));
-        auditEvents.add(new AuditEvent("09 Nov 2026, 13:20", "A. Reyes", "Reviewed sample document checklist", "SAMPLE-1002"));
-        auditEvents.add(new AuditEvent("09 Nov 2026, 11:25", "G. 8", "Added report", "RPT-2401"));
-        auditEvents.add(new AuditEvent("08 Nov 2026, 16:05", "J. Cruz", "Added report", "RPT-2400"));
-        auditEvents.add(new AuditEvent("08 Nov 2026, 14:30", "A. Reyes", "Completed coordination action", "Weekly partner action notes"));
-        auditEvents.add(new AuditEvent("07 Nov 2026, 14:15", "G. 8", "Added meeting notes", "RPT-2398"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1001", "Alex Sample", "Birth record",
-                "12 Mar 2020", "VERIFIED (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1002", "Jordan Example", "Marriage record",
-                "08 Jul 2018", "UNDER REVIEW (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1003", "Casey Placeholder", "Birth record",
-                "21 Nov 2016", "VERIFIED (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1004", "Riley Example", "Marriage record",
-                "03 Feb 2019", "NEW (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1005", "Taylor Fiction", "Birth record",
-                "17 Aug 2017", "UNDER REVIEW (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1006", "Morgan Sample", "Death record",
-                "29 May 2021", "VERIFIED (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1007", "Avery Placeholder", "Marriage record",
-                "11 Dec 2015", "NEW (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1008", "Quinn Example", "Birth record",
-                "06 Apr 2022", "UNDER REVIEW (SAMPLE)"));
-        citizenRecords.add(new CitizenRecord("SAMPLE-1009", "Jamie Fiction", "Other registry record",
-                "22 Sep 2014", "VERIFIED (SAMPLE)"));
-        appointments.add(new Appointment("APT-1001", "SAMPLE-1001", "Birth record inquiry",
-                "12 Nov 2026, 09:00", "BOOKED", accessControl));
-        appointments.add(new Appointment("APT-1002", "SAMPLE-1002", "Marriage record inquiry",
-                "12 Nov 2026, 10:00", "BOOKED", accessControl));
-        appointments.add(new Appointment("APT-1003", "SAMPLE-1004", "Certified copy request",
-                "12 Nov 2026, 13:00", "BOOKED", accessControl));
-        appointments.add(new Appointment("APT-1004", "SAMPLE-1005", "Record correction inquiry",
-                "13 Nov 2026, 09:00", "BOOKED", accessControl));
-        appointments.add(new Appointment("APT-1005", "SAMPLE-1003", "General registry consultation",
-                "13 Nov 2026, 11:00", "CANCELLED", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2001", "SAMPLE-1002", "Certified copy request",
-                "Requests a certified copy of a civil registry record and asks about collection requirements.",
-                "NORMAL", "OPEN", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2002", "SAMPLE-1001", "Record correction inquiry",
-                "Reports a spelling error in a civil registry entry and asks which supporting documents are needed.",
-                "HIGH", "IN PROGRESS", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2003", "SAMPLE-1004", "Appointment assistance",
-                "Needs help confirming the date and time for an upcoming registry-service appointment.",
-                "NORMAL", "OPEN", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2004", "SAMPLE-1005", "Document verification inquiry",
-                "Asks whether the submitted supporting document meets the requirements for the requested service.",
-                "HIGH", "IN PROGRESS",
-                accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2005", "SAMPLE-1003", "Certified copy request",
-                "Requests a certified copy and asks about pickup instructions after processing.",
-                "NORMAL", "RESOLVED", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2006", "SAMPLE-1006", "General registry question",
-                "Asks which documents to bring and how long a registry request typically takes.",
-                "NORMAL", "OPEN",
-                accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2007", "SAMPLE-1007", "Record correction inquiry",
-                "Requests guidance on correcting a registry entry and the documents needed to support the change.",
-                "HIGH", "OPEN", accessControl));
-        serviceRequests.add(new ServiceRequest("SR-2008", "SAMPLE-1008", "Appointment assistance",
-                "Requests help finding an available appointment time for registry services.",
-                "NORMAL", "RESOLVED", accessControl));
-        SampleDataSeeder.seedAdditional(agencies, reports, tasks, auditEvents,
-                citizenRecords, appointments, serviceRequests, accessControl);
-        pruneAuditEvents();
+        seedDemoData();
+    }
+
+    private void seedDemoData() {
+        String[] givenNames = {"Maria", "Jose", "Ana", "Juan", "Rosa", "Miguel", "Liza",
+                "Carlos", "Elena", "Ramon"};
+        String[] surnames = {"Example", "Sample", "Garcia", "Mendoza", "Cruz", "Dela Cruz",
+                "Bautista", "Ramos", "Aquino", "Citizen"};
+        String[] recordTypes = {"Birth record", "Marriage record", "Death record",
+                "Record correction", "Certified copy"};
+        String[] services = {"Birth record inquiry", "Marriage record inquiry",
+                "Certified copy request", "Record correction inquiry",
+                "General registry consultation"};
+        String[] taskTitles = {"Confirm regional focal points", "Review registry records",
+                "Coordinate service coverage", "Prepare weekly status update",
+                "Verify document submissions", "Schedule partner coordination"};
+        String[] taskStatuses = {"OPEN", "IN PROGRESS", "COMPLETE"};
+        String[] requestStatuses = {"OPEN", "IN PROGRESS", "RESOLVED"};
+        String[] priorities = {"NORMAL", "HIGH"};
+        String[] timeSlots = {"09:00", "10:00", "11:00", "13:00", "14:00"};
+        String[] locations = {"Patag", "Carmen", "Macasandig", "Lapasan", "Kauswagan",
+                "Balulang", "Iponan", "Gusa", "Nazareth", "Canitoan"};
+        List<String> allBarangays = CdoBarangays.all();
+        int scheduleOffset = randomInt(1, 21);
+        for (int index = 0; index < agencies.size(); index++) {
+            Agency agency = agencies.get(index);
+            agencies.set(index, new Agency(agency.name(), agency.group(), agency.contact(),
+                    randomItem(new String[]{"CONNECTED", "STANDBY", "PENDING"}),
+                    agency.initials()));
+        }
+        while (agencies.size() < 100) {
+            int number = agencies.size() + 1;
+            agencies.add(new Agency("Demo Partner Office " + number + " - "
+                    + randomItem(locations), "Demonstration Coordination",
+                    "demo" + number + "@partners.example",
+                    randomItem(new String[]{"CONNECTED", "STANDBY", "PENDING"}),
+                    "D" + number));
+        }
+
+        for (int index = 0; index < 100; index++) {
+            String citizenId = "SAMPLE-" + (1001 + index);
+            String surname = surnames[index % surnames.length];
+            String fullName = (index < 10 ? randomItem(givenNames) + " " + surname
+                    : "Demo " + randomItem(givenNames) + " " + surname + " " + (index + 1));
+            String date = LocalDate.now().minusDays(randomInt(0, 181))
+                    .format(DateTimeFormatter.ofPattern("dd MMM yyyy"));
+            String recordStatus = randomItem(new String[]{"NEW", "UNDER REVIEW", "REGISTERED",
+                    "CORRECTION REQUESTED"});
+            citizenRecords.add(new CitizenRecord(citizenId, fullName,
+                    randomItem(recordTypes), date, recordStatus));
+
+            String taskStatus = index % 5 == 4 ? "COMPLETE" : randomItem(taskStatuses);
+            tasks.add(new CoordinationTask("Demo: " + randomItem(taskTitles)
+                    + " #" + (index + 1) + " / " + randomItem(locations),
+                    allBarangays.get(randomInt(0, allBarangays.size())),
+                    "Demo Coordinator " + randomInt(1, 16),
+                    LocalDate.now().plusDays(randomInt(0, 31)).format(
+                            DateTimeFormatter.ofPattern("dd MMM yyyy")),
+                    taskStatus, accessControl));
+
+            String service = services[index % services.length];
+            String serviceStatus = index == 0 || index == 9 ? "OPEN"
+                    : index == 1 ? "IN PROGRESS" : randomItem(requestStatuses);
+            serviceRequests.add(new ServiceRequest("SR-" + (2001 + index), citizenId, service,
+                    "Demo request for " + service.toLowerCase() + " at " + randomItem(locations)
+                            + ". Reference " + randomInt(100, 10000) + ".",
+                    randomItem(priorities), serviceStatus, accessControl));
+
+            int dayIndex = index / timeSlots.length;
+            LocalDate appointmentDate = LocalDate.now().plusDays(scheduleOffset + dayIndex);
+            int timeIndex = (index % timeSlots.length + scheduleOffset) % timeSlots.length;
+            String slot = appointmentDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                    + ", " + timeSlots[timeIndex];
+            String status = index % 5 == 4 ? "CANCELLED" : "BOOKED";
+            appointments.add(new Appointment("APT-" + (1001 + index), citizenId, surname,
+                    "", service, slot, status, accessControl));
+
+            reports.add(new Report("RPT-" + (2409 + index),
+                    "Demo: " + randomItem(taskTitles) + " #" + (index + 1),
+                    "Demo Coordination Desk - " + randomItem(locations),
+                    randomItem(new String[]{"Coordination", "Service Update", "Registry Follow-up",
+                            "Document Review"}),
+                    randomItem(priorities),
+                    LocalDateTime.now().minusHours(randomInt(0, 24 * 60)).format(DATE_TIME),
+                    "Synthetic demonstration report for "
+                            + allBarangays.get(randomInt(0, allBarangays.size()))
+                            + ". Demo reference " + randomInt(1000, 10000)
+                            + "; no real incident or citizen information."));
+
+            auditEvents.add(new AuditEvent(
+                    LocalDateTime.now().minusMinutes(randomInt(0, 60 * 24 * 14)).format(DATE_TIME),
+                    "Demo Member " + randomInt(1, 9), randomItem(new String[]{
+                            "Demo activity", "Demo record review", "Demo follow-up"}),
+                    "Synthetic demonstration event " + (index + 1) + " at "
+                            + randomItem(locations) + "."));
+        }
+    }
+
+    private static String randomItem(String[] items) {
+        return items[randomInt(0, items.length)];
+    }
+
+    private static int randomInt(int minimum, int maximumExclusive) {
+        return ThreadLocalRandom.current().nextInt(minimum, maximumExclusive);
     }
 
     public List<Report> reports() {
@@ -396,7 +368,8 @@ public final class PortalData {
         }
         String reference = "APT-" + nextSequence(
                 appointments.stream().map(Appointment::reference).toList(), "APT-", 1001);
-        Appointment appointment = new Appointment(reference, citizenId, service, slot, "BOOKED", accessControl);
+        Appointment appointment = new Appointment(reference, citizenId,
+                citizenSurname(citizenId), "", service, slot, "BOOKED", accessControl);
         appointments.add(0, appointment);
         addAudit("Booked appointment", reference + " / " + citizenId);
         return appointment;
@@ -432,16 +405,46 @@ public final class PortalData {
         addAudit("Cancelled appointment", appointment.reference());
     }
 
+        public void updateAppointment(Appointment appointment, String service, String slot) {
+                accessControl.requirePermission(Permission.UPDATE_APPOINTMENTS);
+                requireAppointment(appointment);
+                if (appointment.isCancelled()) {
+                        throw new IllegalArgumentException("Cancelled appointments cannot be edited.");
+                }
+                requireText(service, "Appointment service");
+                requireText(slot, "Appointment slot");
+                boolean slotTaken = appointments.stream().anyMatch(existing -> existing != appointment
+                                && !existing.isCancelled() && existing.slot().equals(slot.trim()));
+                if (slotTaken) {
+                        throw new IllegalArgumentException("The selected appointment slot is already booked.");
+                }
+                appointment.update(service.trim(), slot.trim());
+                addAudit("Updated appointment", appointment.reference() + " / " + slot.trim());
+        }
+
+        public void deleteAppointment(Appointment appointment) {
+                accessControl.requirePermission(Permission.DELETE_APPOINTMENTS);
+                requireAppointment(appointment);
+                appointments.remove(appointment);
+                addAudit("Deleted appointment", appointment.reference());
+        }
+
+        private void requireAppointment(Appointment appointment) {
+                if (appointment == null || !appointments.contains(appointment)) {
+                        throw new IllegalArgumentException("Appointment does not belong to this portal.");
+                }
+        }
+
     public CitizenRecord addCitizenRecord(String fullName, String recordType) {
         accessControl.requirePermission(Permission.CREATE_CITIZENS);
-        requireText(fullName, "Sample citizen name");
+        requireText(fullName, "Citizen name");
         requireText(recordType, "Record type");
-        String id = "SAMPLE-" + nextSequence(
-                citizenRecords.stream().map(CitizenRecord::recordId).toList(), "SAMPLE-", 1001);
+        String id = "CIT-" + nextSequence(
+                citizenRecords.stream().map(CitizenRecord::recordId).toList(), "CIT-", 1001);
         CitizenRecord record = new CitizenRecord(id, fullName, recordType,
-                LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")), "NEW (SAMPLE)");
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")), "NEW");
         citizenRecords.add(0, record);
-        addAudit("Created sample citizen record", id);
+        addAudit("Created civil registry record", id);
         return record;
     }
 
@@ -482,9 +485,15 @@ public final class PortalData {
     }
 
     public CoordinationTask createTask(String title, String owner, String due, String status) {
+                return createTask(title, barangays.get(0), owner, due, status);
+        }
+
+        public CoordinationTask createTask(String title, String barangay, String owner, String due, String status) {
         accessControl.requirePermission(Permission.CREATE_TASKS);
+                requireBarangay(barangay);
         CoordinationTask task = new CoordinationTask(
                 requireTaskText(title, "Task title"),
+                                barangay.trim(),
                 requireTaskText(owner, "Task owner"),
                 requireTaskText(due, "Due date"),
                 CoordinationTask.validStatus(status), accessControl);
@@ -495,9 +504,15 @@ public final class PortalData {
 
     public void updateTask(CoordinationTask task, String title, String owner,
             String due, String status) {
+                updateTask(task, title, task == null ? "" : task.barangay(), owner, due, status);
+        }
+
+        public void updateTask(CoordinationTask task, String title, String barangay, String owner,
+                        String due, String status) {
         accessControl.requirePermission(Permission.UPDATE_TASKS);
         requireTask(task);
-        task.update(title, owner, due, status);
+                requireBarangay(barangay);
+                task.update(title, barangay.trim(), owner, due, status);
         addAudit("Updated task", task.title());
     }
 
@@ -521,12 +536,30 @@ public final class PortalData {
         return value.trim();
     }
 
+        private void requireBarangay(String value) {
+                String selected = value == null ? "" : value.trim();
+                if (!barangays.contains(selected)) {
+                        throw new IllegalArgumentException("Select a Barangay from the directory.");
+                }
+        }
+
     private void requireCitizen(String citizenId) {
-        requireText(citizenId, "Sample citizen ID");
+                requireText(citizenId, "Citizen record ID");
         if (citizenRecords.stream().noneMatch(record -> record.recordId().equals(citizenId))) {
-            throw new IllegalArgumentException("Sample citizen does not exist: " + citizenId);
+                        throw new IllegalArgumentException("Citizen record does not exist: " + citizenId);
         }
     }
+
+        private String citizenSurname(String citizenId) {
+                String fullName = citizenRecords.stream()
+                                .filter(record -> record.recordId().equals(citizenId))
+                                .map(CitizenRecord::fullName)
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Citizen record does not exist: " + citizenId));
+                String[] parts = fullName.trim().split("\\s+");
+                return parts[parts.length - 1];
+        }
 
     private void requireAnyPermission(Permission... permissions) {
         for (Permission permission : permissions) {

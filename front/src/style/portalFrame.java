@@ -197,7 +197,7 @@ final class PortalFrame extends JFrame {
         JLabel name = new JLabel("NICA");
         name.setForeground(UiTheme.WHITE);
         name.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        JLabel descriptor = new JLabel("GOVERNMENT AGENCY");
+        JLabel descriptor = new JLabel("DEMO ENVIRONMENT \u00B7 SYNTHETIC DATA");
         descriptor.setForeground(new Color(164, 182, 199));
         descriptor.setFont(new Font("Segoe UI", Font.BOLD, 7));
         brandText.add(name);

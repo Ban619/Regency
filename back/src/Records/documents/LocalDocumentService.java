@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class LocalDocumentService {
     private static final long MAX_FILE_SIZE = 25L * 1024 * 1024;
@@ -83,6 +84,94 @@ public final class LocalDocumentService {
             Files.deleteIfExists(storedFile);
             throw exception;
         }
+    }
+
+    public synchronized void ensureDemoData(int minimumCount) throws IOException {
+        if (minimumCount < 1) {
+            throw new IllegalArgumentException("The demo document count must be positive.");
+        }
+        List<ManagedDocument> previous = new ArrayList<>(documents);
+        List<ManagedDocument> previousDemos = documents.stream()
+                .filter(document -> document.submittedBy().equals("DEMO"))
+                .toList();
+        documents.removeAll(previousDemos);
+        int demoCount = Math.max(0, minimumCount - documents.size());
+        List<Path> createdFiles = new ArrayList<>();
+        boolean saved = false;
+        try {
+            String[] applicants = {"Alex", "Jordan", "Taylor", "Casey", "Ari", "Sam",
+                    "Jamie", "Morgan", "Lee", "Robin"};
+            String[] types = {"Birth record copy", "Marriage certificate", "Identity proof",
+                    "Residence confirmation", "Supporting statement"};
+            for (int index = 0; index < demoCount; index++) {
+                int number = index + 1;
+                ThreadLocalRandom random = ThreadLocalRandom.current();
+                String id = UUID.randomUUID().toString();
+                String storedName = id + ".pdf";
+                Path storedFile = attachmentDirectory.resolve(storedName);
+                int batchNumber = random.nextInt(1000, 10000);
+                Files.write(storedFile, demoPdf(number, batchNumber), StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE);
+                restrictPermissions(storedFile);
+                createdFiles.add(storedFile);
+                String applicant = applicants[random.nextInt(applicants.length)]
+                        + " Demo " + String.format("%02d", number);
+                String type = types[random.nextInt(types.length)];
+                documents.add(new ManagedDocument(id,
+                        applicant, "DEMO-CASE-" + random.nextInt(10000, 100000),
+                        type, "demo-" + type.toLowerCase().replace(' ', '-')
+                                + "-" + number + ".pdf",
+                        storedName, "DEMO", Instant.now().minusSeconds(random.nextInt(3600 * 24 * 30)),
+                        ManagedDocument.Status.values()[
+                                random.nextInt(ManagedDocument.Status.values().length)],
+                        "Synthetic demonstration document."));
+            }
+            save();
+            saved = true;
+            for (ManagedDocument previousDemo : previousDemos) {
+                Files.deleteIfExists(attachmentDirectory.resolve(previousDemo.storedFileName()));
+            }
+        } catch (IOException | RuntimeException exception) {
+            if (!saved) {
+                documents.clear();
+                documents.addAll(previous);
+                for (Path file : createdFiles) {
+                    Files.deleteIfExists(file);
+                }
+            }
+            throw exception;
+        }
+    }
+
+    private static byte[] demoPdf(int number, int batchNumber) {
+        String text = "BT /F1 18 Tf 50 720 Td (DEMO DOCUMENT "
+                + String.format("%02d", number) + " - BATCH "
+                + batchNumber + ") Tj ET";
+        String stream = text + "\n";
+        List<String> objects = List.of(
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                        + "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                "<< /Length " + stream.getBytes(StandardCharsets.US_ASCII).length
+                        + " >>\nstream\n" + stream + "endstream");
+        StringBuilder pdf = new StringBuilder("%PDF-1.4\n");
+        List<Integer> offsets = new ArrayList<>();
+        for (int index = 0; index < objects.size(); index++) {
+            offsets.add(pdf.toString().getBytes(StandardCharsets.US_ASCII).length);
+            pdf.append(index + 1).append(" 0 obj\n").append(objects.get(index))
+                    .append("\nendobj\n");
+        }
+        int xrefOffset = pdf.toString().getBytes(StandardCharsets.US_ASCII).length;
+        pdf.append("xref\n0 ").append(objects.size() + 1).append("\n")
+                .append("0000000000 65535 f \n");
+        for (int offset : offsets) {
+            pdf.append(String.format("%010d 00000 n \n", offset));
+        }
+        pdf.append("trailer\n<< /Size ").append(objects.size() + 1)
+                .append(" /Root 1 0 R >>\nstartxref\n").append(xrefOffset).append("\n%%EOF\n");
+        return pdf.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
     public synchronized void updateReview(String id, ManagedDocument.Status status, String note)

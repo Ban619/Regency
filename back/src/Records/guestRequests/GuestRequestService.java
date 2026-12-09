@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class GuestRequestService {
     private static final String FILE_HEADER = "#NICA-GUEST-REQUESTS-1";
@@ -56,6 +57,49 @@ public final class GuestRequestService {
         save(updatedRequests);
         requests.add(request);
         return request;
+    }
+
+    public synchronized void ensureDemoData(int minimumCount) throws IOException {
+        if (minimumCount < 1) {
+            throw new IllegalArgumentException("The demo request count must be positive.");
+        }
+        List<PublicServiceRequest> updated = requests.stream()
+                .filter(request -> !request.submittedBy().equals("DEMO"))
+                .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+        int demoCount = Math.max(0, minimumCount - updated.size());
+        String[] givenNames = {"Alex", "Jordan", "Taylor", "Casey", "Ari", "Sam",
+                "Jamie", "Morgan", "Lee", "Robin"};
+        String[] locations = {"Patag", "Carmen", "Macasandig", "Lapasan", "Kauswagan",
+                "Balulang", "Iponan", "Gusa", "Nazareth", "Canitoan"};
+        for (int index = 0; index < demoCount; index++) {
+            String reference;
+            do {
+                reference = createReference();
+            } while (containsReference(updated, reference));
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+            PublicServiceRequest.Type type = PublicServiceRequest.Type.values()[
+                    random.nextInt(PublicServiceRequest.Type.values().length)];
+            String applicant = givenNames[random.nextInt(givenNames.length)] + " Demo "
+                    + String.format("%02d", index + 1);
+            String location = locations[random.nextInt(locations.length)];
+            updated.add(new PublicServiceRequest(reference, type,
+                    applicant,
+                    "DEMO-" + random.nextInt(100000, 1000000),
+                    "Synthetic " + type.label().toLowerCase() + " request for " + location
+                            + "; demo case " + random.nextInt(1000, 10000)
+                            + ". No real citizen information.",
+                    "DEMO", List.of(new PublicServiceRequest.StatusEvent(
+                            PublicServiceRequest.Status.SUBMITTED,
+                            LocalDateTime.now().minusHours(random.nextInt(24 * 30)).toString(),
+                            "Synthetic demo request."))));
+        }
+        save(updated);
+        requests.clear();
+        requests.addAll(updated);
+    }
+
+    private static boolean containsReference(List<PublicServiceRequest> entries, String reference) {
+        return entries.stream().anyMatch(request -> request.reference().equals(reference));
     }
 
     public PublicServiceRequest findByReference(String reference) {

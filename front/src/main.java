@@ -33,6 +33,7 @@ public final class main {
                 GuestRequestService guestRequests = new GuestRequestService(
                         storageRoot.resolve("guest-requests.db"),
                         accessControl);
+                guestRequests.ensureDemoData(100);
                 MembershipApplicationService membershipApplications =
                         new MembershipApplicationService(
                                 storageRoot.resolve("membership-applications.db"),
@@ -41,9 +42,11 @@ public final class main {
                 PublicReportService publicReports = new PublicReportService(
                         storageRoot.resolve("public-reports.db"),
                         accessControl);
+                publicReports.ensureDemoData(100);
                 LocalDocumentService documents = new LocalDocumentService(
                         storageRoot.resolve("documents"),
                         accessControl);
+                documents.ensureDemoData(100);
                 showAuthentication(accounts, accessControl, guestRequests,
                         membershipApplications, publicReports, documents, adminSettings, auditLog);
             } catch (IOException | IllegalArgumentException exception) {

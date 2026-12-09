@@ -1,0 +1,103 @@
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+
+public final class DemoDataSeedTest {
+    private DemoDataSeedTest() {}
+
+    public static void main(String[] args) throws Exception {
+        RbacService access = RbacService.load();
+        access.setCurrentRole(Role.MEMBER);
+        PortalData data = new PortalData(access);
+        check(data.agencies().size() == 100, "The agency directory should contain 100 demo entries.");
+        check(data.tasks().size() == 100, "The task area should contain 100 demo entries.");
+        check(data.reports().size() == 100, "The internal report area should contain 100 demo entries.");
+        check(data.citizenRecords().size() == 100, "The registry should contain 100 demo entries.");
+        check(data.serviceRequests().size() == 100, "The service queue should contain 100 demo entries.");
+        check(data.appointments().size() == 100, "Appointments should contain 100 demo entries.");
+        check(data.appointments().stream().allMatch(appointment ->
+                        data.citizenRecords().stream().anyMatch(record ->
+                                record.recordId().equals(appointment.citizenId()))),
+                "Demo appointments should reference existing demo citizens.");
+        check(data.tasks().stream().map(CoordinationTask::title).distinct().count() == 100,
+                "Demo task titles should be distinct.");
+        check(data.reports().stream().map(Report::summary).distinct().count() == 100,
+                "Demo report details should be distinct.");
+
+        Path storage = Files.createTempDirectory("regency-demo-seed-");
+        try {
+            PublicReportService reports = new PublicReportService(
+                    storage.resolve("public-reports.db"), access);
+            access.setCurrentRole(Role.GUEST);
+            PublicReport userReport = reports.submit("Citizen-submitted report", "Suggestion",
+                    "Carmen", "A real user-submitted test fixture.", "", "test-citizen");
+            access.setCurrentRole(Role.MEMBER);
+            reports.ensureDemoData(100);
+            String firstDemoReference = reports.allReports().stream()
+                    .filter(report -> report.title().startsWith("[DEMO]"))
+                    .findFirst().orElseThrow().reference();
+            reports.ensureDemoData(100);
+            check(reports.allReports().size() == 100
+                            && reports.allReports().stream().anyMatch(report ->
+                                    report.reference().equals(userReport.reference()))
+                            && reports.allReports().stream().noneMatch(report ->
+                                    report.reference().equals(firstDemoReference)),
+                    "Public reports should rotate demo entries and preserve user submissions. "
+                            + "Count=" + reports.allReports().size()
+                            + ", user preserved=" + reports.allReports().stream().anyMatch(report ->
+                                    report.reference().equals(userReport.reference()))
+                            + ", previous demo preserved=" + reports.allReports().stream().anyMatch(report ->
+                                    report.reference().equals(firstDemoReference)));
+
+            GuestRequestService requests = new GuestRequestService(
+                    storage.resolve("guest-requests.db"), access);
+            access.setCurrentRole(Role.GUEST);
+            PublicServiceRequest userRequest = requests.submit(
+                    PublicServiceRequest.Type.HEARING, "Test Citizen", "555-0101",
+                    "User-submitted test request.", "test-citizen");
+            access.setCurrentRole(Role.MEMBER);
+            requests.ensureDemoData(100);
+            String firstDemoRequest = requests.allRequests().stream()
+                    .filter(request -> request.submittedBy().equals("DEMO"))
+                    .findFirst().orElseThrow().reference();
+            requests.ensureDemoData(100);
+            check(requests.allRequests().size() == 100
+                            && requests.allRequests().stream().anyMatch(request ->
+                                    request.reference().equals(userRequest.reference()))
+                            && requests.allRequests().stream().noneMatch(request ->
+                                    request.reference().equals(firstDemoRequest)),
+                    "Public-service requests should rotate demo entries and preserve user submissions.");
+
+            LocalDocumentService documents = new LocalDocumentService(
+                    storage.resolve("documents"), access);
+            documents.ensureDemoData(100);
+            String firstDemoDocument = documents.documents().get(0).id();
+            documents.ensureDemoData(100);
+            check(documents.documents().size() == 100
+                            && documents.documents().stream().noneMatch(document ->
+                                    document.id().equals(firstDemoDocument)),
+                    "Document demos should be refreshed on each launch.");
+            Path attachment = documents.attachmentPath(documents.documents().get(0));
+            check(Files.isRegularFile(attachment)
+                            && new String(Files.readAllBytes(attachment), StandardCharsets.US_ASCII)
+                                    .startsWith("%PDF-1.4")
+                            && new String(Files.readAllBytes(attachment), StandardCharsets.US_ASCII)
+                                    .contains("BATCH"),
+                    "Demo document attachments should be readable PDF files.");
+        } finally {
+            try (var paths = Files.walk(storage)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+        System.out.println("PASS: Demo datasets are populated, linked, and idempotent.");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

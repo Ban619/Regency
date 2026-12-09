@@ -38,7 +38,7 @@ public final class cr_ui {
         heading.add(subtitle);
         header.add(heading, BorderLayout.WEST);
         if (canCreateRecords) {
-            JButton add = UiComponents.secondaryButton("+  Add record");
+            JButton add = UiComponents.creationButton("+  Add record");
             add.addActionListener(event -> addRecord(data, onChanged));
             header.add(add, BorderLayout.EAST);
         }

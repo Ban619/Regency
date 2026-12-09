@@ -2,7 +2,7 @@ public enum Role {
     ADMIN("Admin"),
     MEMBER("Member"),
     APPLICANT("Applicant"),
-    GUEST("Guest");
+    GUEST("Citizen");
 
     private final String displayName;
 

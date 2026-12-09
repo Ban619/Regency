@@ -10,7 +10,7 @@ public record AuthenticatedUser(String username, Role role) {
 
     public String initials() {
         if (role == Role.GUEST) {
-            return "G";
+            return "C";
         }
         String[] parts = username.split("[._-]+");
         StringBuilder result = new StringBuilder(2);

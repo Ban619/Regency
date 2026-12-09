@@ -95,7 +95,7 @@ public final class gs_ui {
         addField(fields, "Email or phone", contact);
         addField(fields, "Request details", new JScrollPane(details));
 
-        JButton submit = UiComponents.primaryButton("Submit request");
+        JButton submit = UiComponents.creationButton("+  Submit request");
         submit.addActionListener(event -> {
             try {
                 PublicServiceRequest request = requests.submit(
@@ -119,7 +119,6 @@ public final class gs_ui {
         styleNote(note);
         note.setHorizontalAlignment(SwingConstants.CENTER);
         note.setForeground(UiTheme.MUTED);
-        styleButton(submit);
         JPanel actions = new JPanel(new BorderLayout(12, 0));
         actions.setOpaque(false);
         actions.add(note, BorderLayout.CENTER);
@@ -144,8 +143,7 @@ public final class gs_ui {
         JTextPane statement = inputArea(100);
         JTextField resume = inputField();
         resume.setEditable(false);
-        JButton browse = UiComponents.secondaryButton("Choose resume...");
-        styleButton(browse);
+        JButton browse = UiComponents.creationButton("+  Choose resume...");
         final Path[] selectedResume = new Path[1];
         browse.addActionListener(event -> {
             JFileChooser chooser = new JFileChooser();
@@ -170,7 +168,7 @@ public final class gs_ui {
         resumePanel.add(browse, BorderLayout.EAST);
         addField(fields, "Resume (PDF, DOC, DOCX; max 5 MB)", resumePanel);
 
-        JButton submit = UiComponents.primaryButton("Submit membership application");
+        JButton submit = UiComponents.creationButton("+  Submit membership application");
         submit.addActionListener(event -> {
             try {
                 MembershipApplicationSubmission submission = applications.submit(fullName.getText(),
@@ -207,7 +205,6 @@ public final class gs_ui {
         styleNote(note);
         note.setHorizontalAlignment(SwingConstants.CENTER);
         note.setForeground(UiTheme.MUTED);
-        styleButton(submit);
         JPanel actions = new JPanel(new BorderLayout(12, 0));
         actions.setOpaque(false);
         actions.add(note, BorderLayout.CENTER);
@@ -276,11 +273,6 @@ public final class gs_ui {
 
     private static void styleNote(JLabel label) {
         label.setFont(NOTE_FONT);
-    }
-
-    private static void styleButton(JButton button) {
-        button.setFont(LABEL_FONT);
-        button.setPreferredSize(new Dimension(button.getPreferredSize().width + 20, 48));
     }
 
     private static void styleSectionHeading(JPanel panel) {

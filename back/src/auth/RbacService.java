@@ -6,7 +6,9 @@ import java.util.Set;
 public final class RbacService {
     private static final Set<String> MEMBER_WORKSPACE_PAGES = Set.of(
             "Overview", "Appointments", "Request review",
-            "Task", "Agency directory", "Civil registry", "Service requests");
+            "Task", "Barangays", "Civil registry", "Service requests");
+    private static final Set<String> ADMIN_PAGES = Set.of(
+            "Dashboard", "Account management", "Admin settings", "Agency directory");
     private final Map<Role, Set<Permission>> permissionsByRole;
     private Role currentRole = Role.MEMBER;
 
@@ -55,11 +57,15 @@ public final class RbacService {
                 && currentRole != Role.MEMBER && currentRole != Role.ADMIN) {
             return false;
         }
+        if (ADMIN_PAGES.contains(page) && currentRole != Role.ADMIN) {
+            return false;
+        }
         Permission permission = switch (page) {
             case "Overview" -> Permission.VIEW_OVERVIEW;
             case "Appointments" -> Permission.VIEW_APPOINTMENTS;
             case "Reports" -> Permission.VIEW_REPORTS;
             case "Task" -> Permission.VIEW_TASKS;
+            case "Barangays" -> Permission.VIEW_BARANGAYS;
             case "Agency directory" -> Permission.VIEW_AGENCIES;
             case "Civil registry" -> Permission.VIEW_CITIZENS;
             case "Service requests" -> Permission.VIEW_SERVICE_REQUESTS;
@@ -68,8 +74,12 @@ public final class RbacService {
             case "Submit request" -> Permission.ACCESS_GUEST_REQUESTS;
             case "Monitor requests" -> Permission.ACCESS_GUEST_MONITORING;
             case "Request review" -> Permission.VIEW_GUEST_REQUEST_QUEUE;
-            case "Membership applications" -> Permission.REVIEW_MEMBERSHIP_APPLICATIONS;
-            case "My membership application" -> Permission.VIEW_OWN_MEMBERSHIP_APPLICATION;
+            case "Applications" -> hasPermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS)
+                    ? Permission.REVIEW_MEMBERSHIP_APPLICATIONS
+                    : Permission.VIEW_OWN_MEMBERSHIP_APPLICATION;
+            case "Dashboard" -> Permission.VIEW_DASHBOARD;
+            case "Account management" -> Permission.MANAGE_ACCOUNTS;
+            case "Admin settings" -> Permission.MANAGE_ADMIN_SETTINGS;
             default -> null;
         };
         return permission != null && hasPermission(permission);

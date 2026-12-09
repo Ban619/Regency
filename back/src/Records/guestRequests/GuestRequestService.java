@@ -33,7 +33,7 @@ public final class GuestRequestService {
             throws IOException {
         accessControl.requirePermission(Permission.SUBMIT_GUEST_REQUEST);
         if (accessControl.currentRole() != Role.GUEST) {
-            throw new SecurityException("Only a Guest can submit a public-service request.");
+            throw new SecurityException("Only a Citizen can submit a public-service request.");
         }
         if (type == null) {
             throw new IllegalArgumentException("Select a request type.");
@@ -61,7 +61,7 @@ public final class GuestRequestService {
     public PublicServiceRequest findByReference(String reference) {
         accessControl.requirePermission(Permission.ACCESS_GUEST_MONITORING);
         if (accessControl.currentRole() != Role.GUEST) {
-            throw new SecurityException("Only a Guest can monitor a public-service request by tracking code.");
+            throw new SecurityException("Only a Citizen can monitor a public-service request by tracking code.");
         }
         String normalized = reference == null ? "" : reference.trim().toUpperCase();
         return requests.stream()
@@ -139,7 +139,7 @@ public final class GuestRequestService {
         }
         List<String> lines = Files.readAllLines(storageFile, StandardCharsets.UTF_8);
         if (lines.isEmpty() || !FILE_HEADER.equals(lines.get(0))) {
-            throw new IOException("Guest request storage has an unsupported format: " + storageFile);
+            throw new IOException("Citizen request storage has an unsupported format: " + storageFile);
         }
         try {
             for (int lineNumber = 1; lineNumber < lines.size(); lineNumber++) {
@@ -148,7 +148,7 @@ public final class GuestRequestService {
                 }
             }
         } catch (IllegalArgumentException exception) {
-            throw new IOException("Guest request storage contains invalid data at "
+            throw new IOException("Citizen request storage contains invalid data at "
                     + storageFile + ".", exception);
         }
     }
@@ -190,7 +190,7 @@ public final class GuestRequestService {
     private static PublicServiceRequest decodeRequest(String line) {
         String[] fields = line.split("\t", -1);
         if (fields.length != 7) {
-            throw new IllegalArgumentException("Invalid guest request record.");
+            throw new IllegalArgumentException("Invalid citizen request record.");
         }
         List<PublicServiceRequest.StatusEvent> history = new ArrayList<>();
         for (String encodedEvent : decode(fields[6]).split("~", -1)) {

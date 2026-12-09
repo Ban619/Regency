@@ -1,4 +1,5 @@
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -7,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.ListSelectionModel;
 
 public final class sq_ui {
     private sq_ui() {}
@@ -18,9 +20,7 @@ public final class sq_ui {
         header.add(UiComponents.sectionHeading("Service request queue",
                 "Track requests through open, in-progress, and resolved statuses"), BorderLayout.WEST);
         if (accessControl.hasPermission(Permission.CREATE_SERVICE_REQUESTS)) {
-            JButton create = new JButton("+  New request");
-            create.setFont(UiTheme.BODY_BOLD);
-            create.setRolloverEnabled(true);
+            JButton create = UiComponents.creationButton("+  New request");
             create.addActionListener(event -> createRequest(data, onChanged, accessControl));
             header.add(create, BorderLayout.EAST);
         }
@@ -33,7 +33,40 @@ public final class sq_ui {
         JTable table = UiComponents.table(new String[]{
                 "TICKET", "SAMPLE CITIZEN", "SERVICE", "PRIORITY", "STATUS", "DESCRIPTION"}, rows);
         table.setRowHeight(48);
+                table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         page.add(new JScrollPane(table), BorderLayout.CENTER);
+                if (accessControl.hasPermission(Permission.UPDATE_SERVICE_REQUESTS)) {
+                        JComboBox<String> status = new JComboBox<>(new String[]{"OPEN", "IN PROGRESS", "RESOLVED"});
+                        JButton update = UiComponents.primaryButton("Update status");
+                        update.setEnabled(false);
+                        table.getSelectionModel().addListSelectionListener(event -> {
+                                if (event.getValueIsAdjusting()) {
+                                        return;
+                                }
+                                int selectedRow = table.getSelectedRow();
+                                update.setEnabled(selectedRow >= 0);
+                                if (selectedRow >= 0) {
+                                        int modelRow = table.convertRowIndexToModel(selectedRow);
+                                        status.setSelectedItem(data.serviceRequests().get(modelRow).status());
+                                }
+                        });
+                        update.addActionListener(event -> {
+                                int selectedRow = table.getSelectedRow();
+                                if (selectedRow < 0) {
+                                        return;
+                                }
+                                int modelRow = table.convertRowIndexToModel(selectedRow);
+                                data.updateServiceRequest(data.serviceRequests().get(modelRow),
+                                                (String) status.getSelectedItem());
+                                onChanged.run();
+                        });
+                        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+                        actions.setOpaque(false);
+                        actions.add(new JLabel("Status"));
+                        actions.add(status);
+                        actions.add(update);
+                        page.add(actions, BorderLayout.SOUTH);
+                }
         return page;
     }
 

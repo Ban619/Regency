@@ -1,6 +1,8 @@
 public final class Appointment {
     private final String reference;
     private final String citizenId;
+    private final String applicantName;
+    private final String requestReference;
     private final String service;
     private final String slot;
     private final RbacService accessControl;
@@ -8,8 +10,16 @@ public final class Appointment {
 
     public Appointment(String reference, String citizenId, String service, String slot, String status,
                        RbacService accessControl) {
+        this(reference, citizenId, citizenId, "", service, slot, status, accessControl);
+    }
+
+    public Appointment(String reference, String citizenId, String applicantName,
+                       String requestReference, String service, String slot, String status,
+                       RbacService accessControl) {
         this.reference = reference;
         this.citizenId = citizenId;
+        this.applicantName = applicantName;
+        this.requestReference = requestReference;
         this.service = service;
         this.slot = slot;
         this.status = status;
@@ -18,6 +28,8 @@ public final class Appointment {
 
     public String reference() { return reference; }
     public String citizenId() { return citizenId; }
+    public String applicantName() { return applicantName; }
+    public String requestReference() { return requestReference; }
     public String service() { return service; }
     public String slot() { return slot; }
     public String status() { return status; }

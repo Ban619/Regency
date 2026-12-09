@@ -33,11 +33,101 @@ public final class AccountService {
     private final Path adminAccountFile;
     private final Path memberAccountFile;
     private final Path applicantAccountFile;
+    private final Path accountControlsFile;
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, StoredAccount> accounts = new LinkedHashMap<>();
+    private final Set<String> disabledAccounts = new java.util.HashSet<>();
+    private final Set<String> passwordChangeRequired = new java.util.HashSet<>();
+
+    public record AccountSummary(String username, Role role, boolean active,
+            boolean passwordChangeRequired) {}
 
     public AccountService(Path accountFile) throws IOException {
         this(accountFile, null);
+    }
+
+    private void loadAccountControls() throws IOException {
+        if (accountControlsFile == null || !Files.exists(accountControlsFile)) {
+            return;
+        }
+        List<String> lines = Files.readAllLines(accountControlsFile, StandardCharsets.UTF_8);
+        if (lines.isEmpty() || !"#NICA-ACCOUNT-CONTROLS-1".equals(lines.get(0))) {
+            throw new IOException("Invalid account-controls store: " + accountControlsFile);
+        }
+        int lineNumber = 1;
+        Set<String> seen = new java.util.HashSet<>();
+        for (String line : lines.subList(1, lines.size())) {
+            lineNumber++;
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] fields = line.split("\\t", -1);
+            try {
+                if (fields.length != 3 || !"v1".equals(fields[0])) {
+                    throw new IllegalArgumentException("Invalid control record.");
+                }
+                String username = normalizeUsername(fields[1]);
+                if (!username.equals(fields[1]) || !seen.add(username)) {
+                    throw new IllegalArgumentException("Invalid or duplicate account control.");
+                }
+                if (!accounts.containsKey(username)) {
+                    continue;
+                }
+                if (fields[2].contains("D")) {
+                    disabledAccounts.add(username);
+                }
+                if (fields[2].contains("R")) {
+                    passwordChangeRequired.add(username);
+                }
+                if (!fields[2].matches("D?R?") || fields[2].isEmpty()) {
+                    throw new IllegalArgumentException("Invalid account control flags.");
+                }
+            } catch (IllegalArgumentException exception) {
+                throw new IOException("Invalid account control at line " + lineNumber
+                        + " in " + accountControlsFile + ".", exception);
+            }
+        }
+    }
+
+    private void saveAccountControls() throws IOException {
+        if (accountControlsFile == null) {
+            return;
+        }
+        disabledAccounts.retainAll(accounts.keySet());
+        passwordChangeRequired.retainAll(accounts.keySet());
+        Path parent = accountControlsFile.getParent();
+        if (parent == null) {
+            throw new IOException("Account-controls path has no parent directory.");
+        }
+        Files.createDirectories(parent);
+        Path temporary = Files.createTempFile(parent, "account-controls-", ".tmp");
+        try {
+            List<String> lines = new java.util.ArrayList<>();
+            lines.add("#NICA-ACCOUNT-CONTROLS-1");
+            accounts.keySet().stream().sorted()
+                    .filter(username -> disabledAccounts.contains(username)
+                            || passwordChangeRequired.contains(username))
+                    .forEach(username -> {
+                        StringBuilder flags = new StringBuilder();
+                        if (disabledAccounts.contains(username)) {
+                            flags.append('D');
+                        }
+                        if (passwordChangeRequired.contains(username)) {
+                            flags.append('R');
+                        }
+                        lines.add("v1\t" + username + "\t" + flags);
+                    });
+            Files.write(temporary, lines, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, accountControlsFile, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporary, accountControlsFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+            restrictPermissions(accountControlsFile);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     public AccountService(Path accountFile, Path adminAccountFile) throws IOException {
@@ -51,6 +141,12 @@ public final class AccountService {
 
     public AccountService(Path accountFile, Path adminAccountFile,
                           Path memberAccountFile, Path applicantAccountFile) throws IOException {
+        this(accountFile, adminAccountFile, memberAccountFile, applicantAccountFile, null);
+    }
+
+    public AccountService(Path accountFile, Path adminAccountFile,
+                          Path memberAccountFile, Path applicantAccountFile,
+                          Path accountControlsFile) throws IOException {
         this.accountFile = accountFile.toAbsolutePath().normalize();
         this.adminAccountFile = adminAccountFile == null
                 ? null : adminAccountFile.toAbsolutePath().normalize();
@@ -58,16 +154,24 @@ public final class AccountService {
                 ? null : memberAccountFile.toAbsolutePath().normalize();
         this.applicantAccountFile = applicantAccountFile == null
                 ? null : applicantAccountFile.toAbsolutePath().normalize();
+        this.accountControlsFile = accountControlsFile == null
+                ? null : accountControlsFile.toAbsolutePath().normalize();
         if (this.accountFile.equals(this.adminAccountFile)
                 || this.accountFile.equals(this.memberAccountFile)
                 || this.accountFile.equals(this.applicantAccountFile)
                 || this.adminAccountFile != null && this.adminAccountFile.equals(this.memberAccountFile)
                 || this.applicantAccountFile != null
                         && (this.applicantAccountFile.equals(this.adminAccountFile)
-                        || this.applicantAccountFile.equals(this.memberAccountFile))) {
+                        || this.applicantAccountFile.equals(this.memberAccountFile))
+                || this.accountControlsFile != null
+                        && (this.accountControlsFile.equals(this.accountFile)
+                        || this.accountControlsFile.equals(this.adminAccountFile)
+                        || this.accountControlsFile.equals(this.memberAccountFile)
+                        || this.accountControlsFile.equals(this.applicantAccountFile))) {
             throw new IllegalArgumentException("Role account stores must be different files.");
         }
         loadAccounts();
+        loadAccountControls();
         if (this.adminAccountFile != null && this.memberAccountFile != null
                 && Files.exists(this.accountFile)) {
             saveAccounts();
@@ -157,10 +261,19 @@ public final class AccountService {
             throw new SecurityException("Only temporary Applicant accounts can be removed this way.");
         }
         accounts.remove(normalized);
+        boolean wasDisabled = disabledAccounts.remove(normalized);
+        boolean requiredChange = passwordChangeRequired.remove(normalized);
         try {
             saveAccounts(Role.APPLICANT);
+            saveAccountControls();
         } catch (IOException | RuntimeException exception) {
             accounts.put(normalized, account);
+            if (wasDisabled) {
+                disabledAccounts.add(normalized);
+            }
+            if (requiredChange) {
+                passwordChangeRequired.add(normalized);
+            }
             throw exception;
         }
     }
@@ -186,11 +299,20 @@ public final class AccountService {
             StoredAccount member = new StoredAccount(normalized, Role.MEMBER, ITERATIONS, salt, hash);
             accounts.remove(applicantName);
             accounts.put(normalized, member);
+            boolean wasDisabled = disabledAccounts.remove(applicantName);
+            boolean requiredChange = passwordChangeRequired.remove(applicantName);
             try {
                 saveAccounts();
+                saveAccountControls();
             } catch (IOException | RuntimeException exception) {
                 accounts.remove(normalized);
                 accounts.put(applicantName, applicant);
+                if (wasDisabled) {
+                    disabledAccounts.add(applicantName);
+                }
+                if (requiredChange) {
+                    passwordChangeRequired.add(applicantName);
+                }
                 throw exception;
             } finally {
                 Arrays.fill(hash, (byte) 0);
@@ -247,6 +369,7 @@ public final class AccountService {
             byte[] expected = account.passwordHash();
             try {
                 return MessageDigest.isEqual(candidate, expected)
+                        && !disabledAccounts.contains(normalized)
                         ? new AuthenticatedUser(account.username(), account.role())
                         : null;
             } finally {
@@ -258,6 +381,164 @@ public final class AccountService {
             if (password != null) {
                 Arrays.fill(password, '\0');
             }
+        }
+    }
+
+    public synchronized List<AccountSummary> accountSummaries(RbacService accessControl) {
+        accessControl.requirePermission(Permission.MANAGE_ACCOUNTS);
+        return accounts.values().stream()
+                .sorted(java.util.Comparator.comparing(StoredAccount::username))
+                .map(account -> new AccountSummary(account.username(), account.role(),
+                        !disabledAccounts.contains(account.username()),
+                        passwordChangeRequired.contains(account.username())))
+                .toList();
+    }
+
+    public synchronized void deactivateAccount(String username, String administrator,
+            RbacService accessControl) throws IOException {
+        accessControl.requirePermission(Permission.MANAGE_ACCOUNTS);
+        String target = normalizeUsername(username);
+        String actor = normalizeUsername(administrator);
+        StoredAccount account = requireAccount(target);
+        requireActiveAdministrator(actor);
+        if (target.equals(actor)) {
+            throw new IllegalArgumentException("You cannot deactivate the account you are using.");
+        }
+        if (account.role() == Role.ADMIN && !disabledAccounts.contains(target)
+                && activeAdministratorCount() <= 1) {
+            throw new IllegalArgumentException("The last active administrator cannot be deactivated.");
+        }
+        if (disabledAccounts.add(target)) {
+            try {
+                saveAccountControls();
+            } catch (IOException | RuntimeException exception) {
+                disabledAccounts.remove(target);
+                throw exception;
+            }
+        }
+    }
+
+    public synchronized void reactivateAccount(String username, String administrator,
+            RbacService accessControl) throws IOException {
+        accessControl.requirePermission(Permission.MANAGE_ACCOUNTS);
+        String target = normalizeUsername(username);
+        requireAccount(target);
+        requireActiveAdministrator(administrator);
+        if (disabledAccounts.remove(target)) {
+            try {
+                saveAccountControls();
+            } catch (IOException | RuntimeException exception) {
+                disabledAccounts.add(target);
+                throw exception;
+            }
+        }
+    }
+
+    public synchronized String resetAccountAccess(String username, String administrator,
+            RbacService accessControl) throws IOException {
+        accessControl.requirePermission(Permission.MANAGE_ACCOUNTS);
+        String target = normalizeUsername(username);
+        requireActiveAdministrator(administrator);
+        StoredAccount existing = requireAccount(target);
+        char[] temporaryPassword = generatePassword();
+        StoredAccount replacement = accountWithPassword(existing, temporaryPassword);
+        boolean wasPasswordChangeRequired = passwordChangeRequired.contains(target);
+        accounts.put(target, replacement);
+        passwordChangeRequired.add(target);
+        try {
+            saveAccounts(existing.role());
+            saveAccountControls();
+            return new String(temporaryPassword);
+        } catch (IOException | RuntimeException exception) {
+            accounts.put(target, existing);
+            if (!wasPasswordChangeRequired) {
+                passwordChangeRequired.remove(target);
+            }
+            try {
+                saveAccounts(existing.role());
+                saveAccountControls();
+            } catch (IOException | RuntimeException rollbackException) {
+                exception.addSuppressed(rollbackException);
+            }
+            throw exception;
+        } finally {
+            Arrays.fill(temporaryPassword, '\0');
+        }
+    }
+
+    public synchronized boolean requiresPasswordChange(String username) {
+        return passwordChangeRequired.contains(normalizeUsername(username));
+    }
+
+    public synchronized void completeRequiredPasswordChange(String username, char[] newPassword)
+            throws IOException {
+        String normalized = normalizeUsername(username);
+        if (!passwordChangeRequired.contains(normalized)) {
+            if (newPassword != null) {
+                Arrays.fill(newPassword, '\0');
+            }
+            throw new SecurityException("No required password change is pending for this account.");
+        }
+        StoredAccount existing = requireAccount(normalized);
+        StoredAccount replacement;
+        try {
+            replacement = accountWithPassword(existing, newPassword);
+        } finally {
+            if (newPassword != null) {
+                Arrays.fill(newPassword, '\0');
+            }
+        }
+        accounts.put(normalized, replacement);
+        passwordChangeRequired.remove(normalized);
+        try {
+            saveAccounts(existing.role());
+            saveAccountControls();
+        } catch (IOException | RuntimeException exception) {
+            accounts.put(normalized, existing);
+            passwordChangeRequired.add(normalized);
+            try {
+                saveAccounts(existing.role());
+                saveAccountControls();
+            } catch (IOException | RuntimeException rollbackException) {
+                exception.addSuppressed(rollbackException);
+            }
+            throw exception;
+        }
+    }
+
+    private StoredAccount requireAccount(String username) {
+        StoredAccount account = accounts.get(username);
+        if (account == null) {
+            throw new IllegalArgumentException("Account was not found.");
+        }
+        return account;
+    }
+
+    private void requireActiveAdministrator(String username) {
+        String normalized = normalizeUsername(username);
+        StoredAccount actor = requireAccount(normalized);
+        if (actor.role() != Role.ADMIN || disabledAccounts.contains(normalized)) {
+            throw new SecurityException("An active administrator account is required.");
+        }
+    }
+
+    private long activeAdministratorCount() {
+        return accounts.values().stream()
+                .filter(account -> account.role() == Role.ADMIN)
+                .filter(account -> !disabledAccounts.contains(account.username()))
+                .count();
+    }
+
+    private StoredAccount accountWithPassword(StoredAccount account, char[] password) {
+        validatePassword(password);
+        byte[] salt = new byte[SALT_BYTES];
+        secureRandom.nextBytes(salt);
+        byte[] hash = deriveHash(password, salt, ITERATIONS);
+        try {
+            return new StoredAccount(account.username(), account.role(), ITERATIONS, salt, hash);
+        } finally {
+            Arrays.fill(hash, (byte) 0);
+            Arrays.fill(salt, (byte) 0);
         }
     }
 

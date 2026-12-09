@@ -55,8 +55,12 @@ final class AuthenticationFrame extends JFrame {
     private final JTextField activationCode = new JTextField();
     private final JPasswordField signupPassword = new JPasswordField();
     private final JPasswordField signupConfirmation = new JPasswordField();
+    private final JPasswordField requiredPassword = new JPasswordField();
+    private final JPasswordField requiredPasswordConfirmation = new JPasswordField();
+    private final JLabel requiredPasswordStatus = new JLabel(" ");
     private BufferedImage sealImage;
     private boolean authenticating;
+    private AuthenticatedUser passwordChangeUser;
 
     public AuthenticationFrame(AccountService accounts, Consumer<AuthenticatedUser> onAuthenticated,
             Runnable onGuest, MembershipApplicationService membershipApplications) {
@@ -83,6 +87,7 @@ final class AuthenticationFrame extends JFrame {
         cards.setPreferredSize(new Dimension(420, 220));
         cards.add(buildWelcomeCard(), "welcome");
         cards.add(buildLoginCard(), "login");
+        cards.add(buildRequiredPasswordCard(), "required-password");
         JScrollPane signupScroll = new JScrollPane(buildSignupCard(),
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -137,7 +142,7 @@ final class AuthenticationFrame extends JFrame {
         RoundPanel inner = new RoundPanel(SAGE, 12);
         inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
         inner.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
-        JButton guest = pillButton("Guest", Color.WHITE, Color.BLACK);
+        JButton guest = pillButton("Citizen", Color.WHITE, Color.BLACK);
         guest.addActionListener(event -> {
             dispose();
             onGuest.run();
@@ -269,7 +274,7 @@ final class AuthenticationFrame extends JFrame {
         card.add(signupStatus);
         card.add(Box.createVerticalStrut(8));
 
-        JButton createAccount = primaryButton("Create account");
+        JButton createAccount = UiComponents.creationButton("+  Create account");
         createAccount.addActionListener(event -> signUp());
         createAccount.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(createAccount);
@@ -287,6 +292,35 @@ final class AuthenticationFrame extends JFrame {
         roleNote.setHorizontalAlignment(SwingConstants.CENTER);
         card.add(Box.createVerticalStrut(12));
         card.add(roleNote);
+        return card;
+    }
+
+    private JPanel buildRequiredPasswordCard() {
+        JPanel card = authCard();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        JLabel explanation = new JLabel("Set a new password to continue.");
+        explanation.setFont(UiTheme.BODY_BOLD);
+        explanation.setForeground(UiTheme.INK);
+        explanation.setAlignmentX(Component.CENTER_ALIGNMENT);
+        card.add(explanation);
+        card.add(Box.createVerticalStrut(12));
+        card.add(fieldLabel("New password"));
+        card.add(Box.createVerticalStrut(5));
+        styleField(requiredPassword);
+        card.add(requiredPassword);
+        card.add(Box.createVerticalStrut(10));
+        card.add(fieldLabel("Confirm new password"));
+        card.add(Box.createVerticalStrut(5));
+        styleField(requiredPasswordConfirmation);
+        card.add(requiredPasswordConfirmation);
+        card.add(Box.createVerticalStrut(10));
+        styleStatus(requiredPasswordStatus);
+        card.add(requiredPasswordStatus);
+        JButton save = primaryButton("Change password");
+        save.addActionListener(event -> completeRequiredPasswordChange());
+        card.add(Box.createVerticalStrut(8));
+        save.setAlignmentX(Component.CENTER_ALIGNMENT);
+        card.add(save);
         return card;
     }
 
@@ -472,6 +506,13 @@ final class AuthenticationFrame extends JFrame {
                         status.setText("Username or password is incorrect.");
                         return;
                     }
+                    if (accounts.requiresPasswordChange(user.username())) {
+                        passwordChangeUser = user;
+                        requiredPasswordStatus.setText("A new password is required before access.");
+                        requiredPasswordStatus.setForeground(MUTED);
+                        cardLayout.show(cards, "required-password");
+                        return;
+                    }
                     dispose();
                     onAuthenticated.accept(user);
                 } catch (InterruptedException exception) {
@@ -491,6 +532,57 @@ final class AuthenticationFrame extends JFrame {
                             || cause instanceof SecurityException || cause instanceof IOException)) {
                         cause.printStackTrace(System.err);
                     }
+                }
+            }
+        }.execute();
+    }
+
+    private void completeRequiredPasswordChange() {
+        if (authenticating || passwordChangeUser == null) {
+            return;
+        }
+        char[] password = requiredPassword.getPassword();
+        char[] confirmation = requiredPasswordConfirmation.getPassword();
+        requiredPassword.setText("");
+        requiredPasswordConfirmation.setText("");
+        if (!Arrays.equals(password, confirmation)) {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirmation, '\0');
+            requiredPasswordStatus.setForeground(new Color(175, 58, 58));
+            requiredPasswordStatus.setText("Passwords do not match.");
+            return;
+        }
+        Arrays.fill(confirmation, '\0');
+        authenticating = true;
+        setFormsEnabled(false);
+        requiredPasswordStatus.setForeground(MUTED);
+        requiredPasswordStatus.setText("Saving new password…");
+        AuthenticatedUser user = passwordChangeUser;
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                accounts.completeRequiredPasswordChange(user.username(), password);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                authenticating = false;
+                setFormsEnabled(true);
+                try {
+                    get();
+                    dispose();
+                    onAuthenticated.accept(user);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    requiredPasswordStatus.setForeground(new Color(175, 58, 58));
+                    requiredPasswordStatus.setText("Password change was interrupted. Try again.");
+                } catch (ExecutionException exception) {
+                    Throwable cause = exception.getCause();
+                    requiredPasswordStatus.setForeground(new Color(175, 58, 58));
+                    requiredPasswordStatus.setText(cause instanceof IllegalArgumentException
+                            || cause instanceof SecurityException ? cause.getMessage()
+                            : "Unable to save the password. Check storage permissions and try again.");
                 }
             }
         }.execute();

@@ -134,10 +134,11 @@ public final class SampleDataSeeder {
         String[] services = {"Certified copy request", "Record correction inquiry",
                 "Appointment assistance", "Document verification inquiry", "General registry question"};
         String[] descriptions = {
-                "Synthetic ticket for testing the service queue workflow.",
-                "Fictional request awaiting a sample coordination follow-up.",
-                "Sample inquiry to exercise status updates and queue filtering.",
-                "Sample service request; no real person or document is represented."
+                "Requests a certified copy of a civil registry record and asks about collection requirements.",
+                "Reports an error in a registry entry and asks which supporting documents are needed.",
+                "Needs help booking or confirming an appointment for registry services.",
+                "Asks whether submitted documents meet the requirements for the requested service.",
+                "Asks about registry service requirements, processing steps, or expected turnaround time."
         };
         String[] statuses = {"OPEN", "IN PROGRESS", "RESOLVED"};
         while (serviceRequests.size() < 50) {

@@ -48,9 +48,11 @@ final class PortalSidebar extends JPanel {
     public void refreshForRole() {
         navigation.removeAll();
         navButtons.clear();
-        for (String page : List.of("Overview", "Submit request", "Monitor requests", "Request review",
-                "Membership applications", "My membership application",
-                "Appointments", "Reports", "Task", "Agency directory", "Civil registry",
+        for (String page : List.of("Dashboard", "Account management", "Admin settings",
+                "Agency directory",
+                "Overview", "Submit request", "Monitor requests", "Request review",
+                "Applications",
+                "Appointments", "Reports", "Task", "Barangays", "Civil registry",
                 "Service requests", "Documents", "Activity log")) {
             if (accessControl.canAccessPage(page)) {
                 addNavButton(navigation, page, onNavigate);
@@ -123,7 +125,6 @@ final class PortalSidebar extends JPanel {
 
         private static String displayName(String page) {
             return switch (page) {
-                case "Agency directory" -> "Agency Directory";
                 case "Civil registry" -> "Civil Registry";
                 case "Service requests" -> "Service Requests";
                 case "Activity log" -> "Activity Log";

@@ -28,13 +28,20 @@ public final class MembershipApplicationService {
     private final Path store;
     private final Path resumeDirectory;
     private final RbacService accessControl;
+    private final AdminSettingsService adminSettings;
     private final List<MembershipApplication> applications = new ArrayList<>();
 
     public MembershipApplicationService(Path store, Path resumeDirectory,
                                         RbacService accessControl) throws IOException {
+        this(store, resumeDirectory, accessControl, null);
+    }
+
+    public MembershipApplicationService(Path store, Path resumeDirectory,
+            RbacService accessControl, AdminSettingsService adminSettings) throws IOException {
         this.store = store.toAbsolutePath().normalize();
         this.resumeDirectory = resumeDirectory.toAbsolutePath().normalize();
         this.accessControl = accessControl;
+        this.adminSettings = adminSettings;
         load();
     }
 
@@ -43,7 +50,7 @@ public final class MembershipApplicationService {
             Path resumeSource, AccountService accounts) throws IOException {
         accessControl.requirePermission(Permission.SUBMIT_MEMBERSHIP_APPLICATION);
         if (accessControl.currentRole() != Role.GUEST) {
-            throw new SecurityException("Only a guest session can submit a membership application.");
+            throw new SecurityException("Only a citizen session can submit a membership application.");
         }
         String normalizedEmail = required(email, "Email address", 254).toLowerCase(Locale.ROOT);
         if (!EMAIL.matcher(normalizedEmail).matches()) {
@@ -151,6 +158,10 @@ public final class MembershipApplicationService {
         if (application.status() == MembershipApplication.Status.CLAIMED) {
             throw new IllegalArgumentException("A completed Member account cannot cancel this application.");
         }
+        if (adminSettings != null
+                && !adminSettings.settingsForWorkflow().allowApplicantCancellation()) {
+            throw new IllegalArgumentException("Applicant cancellation is currently disabled by an administrator.");
+        }
         Path resume = resumeDirectory.resolve(application.resumeFile()).normalize();
         if (!resume.getParent().equals(resumeDirectory)) {
             throw new IOException("Invalid stored resume path while cancelling application.");
@@ -211,23 +222,59 @@ public final class MembershipApplicationService {
     }
 
     public synchronized String approve(String reference) throws IOException {
+        return approve(reference, "");
+    }
+
+    public synchronized String approve(String reference, String reviewer) throws IOException {
         accessControl.requirePermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS);
         MembershipApplication application = requirePending(reference);
         String activationCode = createActivationCode();
+        String decisionNote = reviewer == null || reviewer.isBlank()
+                ? "Application approved. The applicant may activate a Member account."
+                : "Approved by " + required(reviewer, "Reviewer", 64)
+                        + ". The applicant may activate a Member account.";
         MembershipApplication approved = application.withEvent(
-                MembershipApplication.Status.APPROVED,
-                "Application approved. The applicant may activate a Member account.", hash(activationCode));
+                MembershipApplication.Status.APPROVED, decisionNote, hash(activationCode));
         replaceAndSave(application, approved);
         return activationCode;
     }
 
     public synchronized void reject(String reference, String reason) throws IOException {
+        reject(reference, reason, "");
+    }
+
+    public synchronized void reject(String reference, String reason, String reviewer) throws IOException {
         accessControl.requirePermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS);
         MembershipApplication application = requirePending(reference);
-        String note = required(reason, "Decision note", 500);
+        String note;
+        if (reason == null || reason.isBlank()) {
+            if (adminSettings == null || adminSettings.settingsForWorkflow().requireRejectionNote()) {
+                throw new IllegalArgumentException("Enter a decision note before rejecting the application.");
+            }
+            note = "No decision note provided.";
+        } else {
+            note = required(reason, "Decision note", 500);
+        }
+        if (reviewer != null && !reviewer.isBlank()) {
+            note = "Rejected by " + required(reviewer, "Reviewer", 64) + ": " + note;
+        }
         MembershipApplication rejected = application.withEvent(
                 MembershipApplication.Status.REJECTED, note, "");
         replaceAndSave(application, rejected);
+    }
+
+    public synchronized void addReviewerNote(String reference, String reviewer, String note)
+            throws IOException {
+        accessControl.requirePermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS);
+        MembershipApplication application = find(reference);
+        if (application == null) {
+            throw new IllegalArgumentException("Membership application was not found.");
+        }
+        String author = required(reviewer, "Reviewer", 64);
+        String reviewNote = required(note, "Reviewer note", 500);
+        MembershipApplication updated = application.withEvent(application.status(),
+                "Reviewer note by " + author + ": " + reviewNote, application.activationHash());
+        replaceAndSave(application, updated);
     }
 
     public synchronized AuthenticatedUser claimApprovedApplication(String reference, String email,

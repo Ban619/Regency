@@ -48,9 +48,7 @@ public final class rs_ui {
         filters.add(javax.swing.Box.createHorizontalStrut(10));
         filters.add(priorityFilter);
         if (accessControl.hasPermission(Permission.CREATE_REPORTS)) {
-            JButton addReport = new JButton("+  New report");
-            addReport.setFont(UiTheme.BODY_BOLD);
-            addReport.setRolloverEnabled(true);
+            JButton addReport = UiComponents.creationButton("+  New report");
             filters.add(javax.swing.Box.createHorizontalStrut(10));
             filters.add(addReport);
             addReport.addActionListener(event -> showNewReportDialog(
@@ -177,8 +175,7 @@ public final class rs_ui {
         JButton cancel = new JButton("Cancel");
         cancel.setFont(UiTheme.BODY_BOLD);
         cancel.setRolloverEnabled(true);
-        JButton save = new JButton("Submit report");
-        save.setFont(UiTheme.BODY_BOLD);
+        JButton save = UiComponents.creationButton("+  Submit report");
         save.setRolloverEnabled(true);
         JPanel buttons = new JPanel(new BorderLayout());
         buttons.setBackground(UiTheme.WHITE);

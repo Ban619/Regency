@@ -1,5 +1,4 @@
 import java.awt.BorderLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.io.IOException;
 import javax.swing.BorderFactory;
@@ -44,9 +43,7 @@ public final class grs_ui {
         fields.add(label("Describe the issue or report"));
         fields.add(new JScrollPane(details));
 
-        javax.swing.JButton submit = UiComponents.primaryButton("Submit report");
-        submit.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        submit.setPreferredSize(new java.awt.Dimension(190, 48));
+        javax.swing.JButton submit = UiComponents.creationButton("+  Submit report");
         submit.addActionListener(event -> {
             try {
                 PublicReport report = reports.submit(title.getText(),

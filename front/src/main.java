@@ -17,32 +17,35 @@ public final class main {
                     .toAbsolutePath().normalize();
             try {
                 RbacService accessControl = RbacService.load();
+                Path storageRoot = projectRoot.resolve("back").resolve("storage");
+                AdminSettingsService adminSettings = new AdminSettingsService(
+                        storageRoot.resolve("admin-settings.properties"), accessControl);
+                AuditLogService auditLog = new AuditLogService(
+                        storageRoot.resolve("activity-log.db"), accessControl, adminSettings);
                 AccountService accounts = new AccountService(
-                        projectRoot.resolve("back").resolve("storage").resolve("accounts.db"),
-                        projectRoot.resolve("back").resolve("storage").resolve("admin")
+                        storageRoot.resolve("accounts.db"),
+                        storageRoot.resolve("admin")
                                 .resolve("accounts.db"),
-                        projectRoot.resolve("back").resolve("storage").resolve("member")
+                        storageRoot.resolve("member")
                                 .resolve("accounts.db"),
-                        projectRoot.resolve("back").resolve("storage").resolve("applicant")
-                                .resolve("accounts.db"));
+                        storageRoot.resolve("applicant").resolve("accounts.db"),
+                        storageRoot.resolve("admin").resolve("account-controls.db"));
                 GuestRequestService guestRequests = new GuestRequestService(
-                        projectRoot.resolve("back").resolve("storage").resolve("guest-requests.db"),
+                        storageRoot.resolve("guest-requests.db"),
                         accessControl);
                 MembershipApplicationService membershipApplications =
                         new MembershipApplicationService(
-                                projectRoot.resolve("back").resolve("storage")
-                                        .resolve("membership-applications.db"),
-                                projectRoot.resolve("back").resolve("storage")
-                                        .resolve("membership-applications").resolve("resumes"),
-                                accessControl);
+                                storageRoot.resolve("membership-applications.db"),
+                                storageRoot.resolve("membership-applications").resolve("resumes"),
+                                accessControl, adminSettings);
                 PublicReportService publicReports = new PublicReportService(
-                        projectRoot.resolve("back").resolve("storage").resolve("public-reports.db"),
+                        storageRoot.resolve("public-reports.db"),
                         accessControl);
                 LocalDocumentService documents = new LocalDocumentService(
-                        projectRoot.resolve("back").resolve("storage").resolve("documents"),
+                        storageRoot.resolve("documents"),
                         accessControl);
                 showAuthentication(accounts, accessControl, guestRequests,
-                        membershipApplications, publicReports, documents);
+                        membershipApplications, publicReports, documents, adminSettings, auditLog);
             } catch (IOException | IllegalArgumentException exception) {
                 JOptionPane.showMessageDialog(null,
                         "Could not initialize application storage or permissions: "
@@ -55,12 +58,14 @@ public final class main {
 
     private static void showAuthentication(AccountService accounts, RbacService accessControl,
             GuestRequestService guestRequests, MembershipApplicationService membershipApplications,
-            PublicReportService publicReports, LocalDocumentService documents) {
+            PublicReportService publicReports, LocalDocumentService documents,
+            AdminSettingsService adminSettings, AuditLogService auditLog) {
         new AuthenticationFrame(accounts,
                 user -> openPortal(user, accounts, accessControl, guestRequests,
-                        membershipApplications, publicReports, documents),
-                () -> openPortal(new AuthenticatedUser("Guest", Role.GUEST), accounts,
-                        accessControl, guestRequests, membershipApplications, publicReports, documents),
+                        membershipApplications, publicReports, documents, adminSettings, auditLog),
+                () -> openPortal(new AuthenticatedUser("Citizen", Role.GUEST), accounts,
+                        accessControl, guestRequests, membershipApplications, publicReports, documents,
+                        adminSettings, auditLog),
                 membershipApplications)
                 .setVisible(true);
     }
@@ -68,12 +73,12 @@ public final class main {
     private static void openPortal(AuthenticatedUser user, AccountService accounts,
             RbacService accessControl, GuestRequestService guestRequests,
             MembershipApplicationService membershipApplications, PublicReportService publicReports,
-            LocalDocumentService documents) {
+            LocalDocumentService documents, AdminSettingsService adminSettings, AuditLogService auditLog) {
         accessControl.setCurrentRole(user.role());
         new PortalFrame(accessControl, user, accounts,
-                guestRequests, membershipApplications, publicReports, documents,
+                guestRequests, membershipApplications, publicReports, documents, adminSettings, auditLog,
                 () -> showAuthentication(accounts, accessControl, guestRequests,
-                        membershipApplications, publicReports, documents))
+                        membershipApplications, publicReports, documents, adminSettings, auditLog))
                 .setVisible(true);
     }
 }

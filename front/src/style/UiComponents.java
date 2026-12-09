@@ -59,6 +59,22 @@ public final class UiComponents {
         return button;
     }
 
+    public static JButton creationButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(UiTheme.BODY_BOLD);
+        button.setForeground(UiTheme.INK);
+        button.setBackground(UiTheme.WHITE);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UiTheme.LINE),
+                BorderFactory.createEmptyBorder(9, 14, 9, 14)));
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(true);
+        return button;
+    }
+
     public static JButton textButton(String text) {
         JButton button = new JButton(text);
         button.setFont(UiTheme.SMALL);

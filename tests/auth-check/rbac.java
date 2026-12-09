@@ -36,16 +36,31 @@ public final class AuthRbacIntegrationTest {
         check(data.overviewTasks().size() <= 3 && data.overviewAuditEvents().size() <= 10, "Guest summary limits incorrect");
         denied(appointment::cancel, "Guest directly cancelled appointment");
         denied(() -> request.setStatus("RESOLVED"), "Guest directly updated service request");
+        denied(() -> data.updateServiceRequest(request, "RESOLVED"),
+            "Guest updated service request through portal data");
         denied(task::markComplete, "Guest directly completed task");
         denied(data::appointments, "Guest read appointments");
         denied(data::auditEvents, "Guest read full audit log");
         denied(() -> data.createReport("Forbidden", "Source", "Coordination", "LOW", "Summary"), "Guest created report");
         access.setCurrentRole(Role.MEMBER);
-        check(access.canAccessPage("Appointments") && !access.canAccessPage("Activity log"), "Member access incorrect");
+        check(access.canAccessPage("Appointments") && !access.canAccessPage("Activity log")
+                && !access.canAccessPage("Applications"), "Member access incorrect");
+        check(access.hasPermission(Permission.UPDATE_SERVICE_REQUESTS),
+            "Member cannot update service-request status");
+        data.updateServiceRequest(request, "IN PROGRESS");
+        check(request.status().equals("IN PROGRESS"), "Member service-request update failed");
         denied(() -> data.addCitizenRecord("Forbidden", "Birth record"), "Member created citizen record");
         access.setCurrentRole(Role.ADMIN);
-        check(!access.canAccessPage("Overview") && access.canAccessPage("Membership applications")
+        check(!access.canAccessPage("Overview") && access.canAccessPage("Applications")
+                && !access.canAccessPage("Membership applications")
                 && data.auditEvents().size() > 0, "Admin access incorrect");
+        access.setCurrentRole(Role.APPLICANT);
+        check(access.canAccessPage("Applications")
+                && !access.canAccessPage("Membership applications")
+                && !access.canAccessPage("My membership application"),
+                "Applicant access to unified Applications page is incorrect");
+        access.setCurrentRole(Role.GUEST);
+        check(!access.canAccessPage("Applications"), "Guest accessed the Applications page");
         System.out.println("PASS: persistent signup/signin, initial Admin bootstrap, Member assignment, password hashing, and RBAC enforcement.");
     }
 }

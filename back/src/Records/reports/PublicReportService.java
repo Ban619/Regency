@@ -35,7 +35,7 @@ public final class PublicReportService {
             String details, String contact, String submittedBy) throws IOException {
         accessControl.requirePermission(Permission.SUBMIT_PUBLIC_REPORT);
         if (accessControl.currentRole() != Role.GUEST) {
-            throw new SecurityException("Only a guest session can submit a public report.");
+            throw new SecurityException("Only a citizen session can submit a public report.");
         }
         String reportTitle = required(title, "Report title", 120);
         String reportCategory = required(category, "Report category", 60);
@@ -48,7 +48,7 @@ public final class PublicReportService {
         if (contactValue.length() > 200) {
             throw new IllegalArgumentException("Contact information must be 200 characters or fewer.");
         }
-        String guest = required(submittedBy, "Guest session name", 64);
+        String guest = required(submittedBy, "Citizen session name", 64);
         String reference;
         do {
             reference = createReference();
@@ -110,7 +110,7 @@ public final class PublicReportService {
 
     private void requireMemberReviewer() {
         if (accessControl.currentRole() != Role.MEMBER) {
-            throw new SecurityException("Only a Member can review Guest-submitted reports.");
+            throw new SecurityException("Only a Member can review Citizen-submitted reports.");
         }
     }
 

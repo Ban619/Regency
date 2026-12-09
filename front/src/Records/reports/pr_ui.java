@@ -18,8 +18,8 @@ public final class pr_ui {
 
     public static JPanel create(PublicReportService reports, Runnable onChanged) {
         JPanel page = UiComponents.pageContainer();
-        page.add(UiComponents.sectionHeading("Guest-submitted reports",
-                "Review public reports and record follow-up for Guest submissions."),
+        page.add(UiComponents.sectionHeading("Citizen-submitted reports",
+            "Review public reports and record follow-up for Citizen submissions."),
                 BorderLayout.NORTH);
         List<PublicReport> entries = reports.allReports();
         Object[][] rows = entries.stream().map(report -> new Object[]{
@@ -72,7 +72,8 @@ public final class pr_ui {
             details.setText("Category: " + report.category()
                     + "\nLocation / agency: " + report.location()
                     + "\nContact: " + (report.contact().isBlank() ? "Not provided" : report.contact())
-                    + "\nSubmitted by: " + report.submittedBy()
+                        + "\nSubmitted by: " + (report.submittedBy().equalsIgnoreCase("Guest")
+                            ? "Citizen" : report.submittedBy())
                     + "\n\nDetails:\n" + report.details()
                     + "\n\nHistory:\n" + report.history().stream()
                     .map(item -> item.status().label() + " — " + item.timestamp()

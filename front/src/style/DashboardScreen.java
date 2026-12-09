@@ -48,7 +48,7 @@ public final class DashboardScreen {
         constraints.gridx = 0;
         constraints.weightx = 0.20;
         constraints.insets = new Insets(0, 0, 0, 10);
-        columns.add(buildPartnerColumn(data, onNavigate), constraints);
+        columns.add(buildPartnerColumn(data), constraints);
 
         constraints.gridx = 1;
         constraints.weightx = 0.58;
@@ -87,17 +87,17 @@ public final class DashboardScreen {
         return welcome;
     }
 
-    private static JPanel buildPartnerColumn(PortalData data, Consumer<String> onNavigate) {
+    private static JPanel buildPartnerColumn(PortalData data) {
         JPanel column = new JPanel();
         column.setOpaque(false);
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-        column.add(partnerStatus(data, onNavigate));
+        column.add(partnerStatus(data));
         column.add(Box.createVerticalStrut(10));
         column.add(activityLogs(data));
         return column;
     }
 
-    private static JPanel partnerStatus(PortalData data, Consumer<String> onNavigate) {
+    private static JPanel partnerStatus(PortalData data) {
         JPanel card = UiComponents.card(new BorderLayout(0, 8));
         card.setBorder(cardBorder(10, 10, 10, 10));
         card.add(smallHeading("PARTNER STATUS"), BorderLayout.NORTH);
@@ -352,11 +352,8 @@ public final class DashboardScreen {
                 + "<small>Requires response from partner teams</small></html>");
         text.setFont(new Font("Segoe UI", Font.PLAIN, 8));
         text.setForeground(UiTheme.INK);
-        JButton openDirectory = UiComponents.textButton("↗");
-        openDirectory.addActionListener(event -> onNavigate.accept("Agency directory"));
         summary.add(icon, BorderLayout.WEST);
         summary.add(text, BorderLayout.CENTER);
-        summary.add(openDirectory, BorderLayout.EAST);
         return summary;
     }
 

@@ -11,7 +11,11 @@ public final class PortalData {
     private final List<Appointment> appointments = new ArrayList<>();
     private final List<CitizenRecord> citizenRecords = new ArrayList<>();
     private final List<ServiceRequest> serviceRequests = new ArrayList<>();
+    private final List<String> barangays = CdoBarangays.all();
     private final RbacService accessControl;
+    private final AdminSettingsService adminSettings;
+    private final AuditLogService auditLog;
+    private final String currentUsername;
     private final List<Agency> agencies = new ArrayList<>(List.of(
             new Agency("National Disaster Risk Reduction Council", "Emergency Management",
                     "coordination@ndrrc.example", "CONNECTED", "DR"),
@@ -101,7 +105,19 @@ public final class PortalData {
                     "coordination@wfp.example", "CONNECTED", "WF")));
 
     public PortalData(RbacService accessControl) {
+        this(accessControl, null, null, "");
+    }
+
+    public PortalData(RbacService accessControl, AdminSettingsService adminSettings) {
+        this(accessControl, adminSettings, null, "");
+    }
+
+    public PortalData(RbacService accessControl, AdminSettingsService adminSettings,
+            AuditLogService auditLog, String currentUsername) {
         this.accessControl = accessControl;
+        this.adminSettings = adminSettings;
+        this.auditLog = auditLog;
+        this.currentUsername = currentUsername == null ? "" : currentUsername.trim();
         reports.add(new Report("RPT-2408", "Regional weather disruption update", "OCD - Region IV-A",
                 "Situation Update", "HIGH", "Today, 09:42",
                 "Regional partners report localized flooding and transport delays after sustained rainfall. " +
@@ -208,25 +224,34 @@ public final class PortalData {
         appointments.add(new Appointment("APT-1005", "SAMPLE-1003", "General registry consultation",
                 "13 Nov 2026, 11:00", "CANCELLED", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2001", "SAMPLE-1002", "Certified copy request",
-                "Request for a certified copy of a sample record.", "NORMAL", "OPEN", accessControl));
+                "Requests a certified copy of a civil registry record and asks about collection requirements.",
+                "NORMAL", "OPEN", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2002", "SAMPLE-1001", "Record correction inquiry",
-                "Applicant asked which supporting documents are needed.", "HIGH", "IN PROGRESS", accessControl));
+                "Reports a spelling error in a civil registry entry and asks which supporting documents are needed.",
+                "HIGH", "IN PROGRESS", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2003", "SAMPLE-1004", "Appointment assistance",
-                "Synthetic request to confirm the booked appointment time.", "NORMAL", "OPEN", accessControl));
+                "Needs help confirming the date and time for an upcoming registry-service appointment.",
+                "NORMAL", "OPEN", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2004", "SAMPLE-1005", "Document verification inquiry",
-                "Sample inquiry awaiting manual review by an authorized officer.", "HIGH", "IN PROGRESS",
+                "Asks whether the submitted supporting document meets the requirements for the requested service.",
+                "HIGH", "IN PROGRESS",
                 accessControl));
         serviceRequests.add(new ServiceRequest("SR-2005", "SAMPLE-1003", "Certified copy request",
-                "Sample request completed in this workflow.", "NORMAL", "RESOLVED", accessControl));
+                "Requests a certified copy and asks about pickup instructions after processing.",
+                "NORMAL", "RESOLVED", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2006", "SAMPLE-1006", "General registry question",
-                "Synthetic question about the documents listed for an appointment.", "NORMAL", "OPEN",
+                "Asks which documents to bring and how long a registry request typically takes.",
+                "NORMAL", "OPEN",
                 accessControl));
         serviceRequests.add(new ServiceRequest("SR-2007", "SAMPLE-1007", "Record correction inquiry",
-                "Sample ticket awaiting the next queue review.", "HIGH", "OPEN", accessControl));
+                "Requests guidance on correcting a registry entry and the documents needed to support the change.",
+                "HIGH", "OPEN", accessControl));
         serviceRequests.add(new ServiceRequest("SR-2008", "SAMPLE-1008", "Appointment assistance",
-                "Sample request for available appointment options.", "NORMAL", "RESOLVED", accessControl));
+                "Requests help finding an available appointment time for registry services.",
+                "NORMAL", "RESOLVED", accessControl));
         SampleDataSeeder.seedAdditional(agencies, reports, tasks, auditEvents,
                 citizenRecords, appointments, serviceRequests, accessControl);
+        pruneAuditEvents();
     }
 
     public List<Report> reports() {
@@ -246,7 +271,12 @@ public final class PortalData {
 
     public List<AuditEvent> auditEvents() {
         accessControl.requirePermission(Permission.VIEW_ACTIVITY_LOG);
-        return List.copyOf(auditEvents);
+        if (auditLog == null) {
+            return List.copyOf(auditEvents);
+        }
+        List<AuditEvent> events = new ArrayList<>(auditLog.events());
+        events.addAll(auditEvents);
+        return List.copyOf(events);
     }
 
     public List<AuditEvent> overviewAuditEvents() {
@@ -257,6 +287,11 @@ public final class PortalData {
     public List<Agency> agencies() {
         accessControl.requirePermission(Permission.VIEW_AGENCIES);
         return List.copyOf(agencies);
+    }
+
+    public List<String> barangays() {
+        accessControl.requirePermission(Permission.VIEW_BARANGAYS);
+        return barangays;
     }
 
     public List<Appointment> appointments() {
@@ -289,9 +324,47 @@ public final class PortalData {
         addAudit("Viewed report", reportId);
     }
 
+    public void recordAdminAction(String action, String detail) {
+        accessControl.requirePermission(Permission.VIEW_ACTIVITY_LOG);
+        addAudit(action, detail);
+    }
+
+    public void recordAdminAction(String action, String detail, String administrator) {
+        accessControl.requirePermission(Permission.VIEW_ACTIVITY_LOG);
+        requireText(administrator, "Administrator");
+        appendAudit(new AuditEvent(LocalDateTime.now().format(DATE_TIME),
+                administrator.trim(), action, detail));
+    }
+
     private void addAudit(String action, String detail) {
-        auditEvents.add(0, new AuditEvent(LocalDateTime.now().format(DATE_TIME),
-                accessControl.currentRole().displayName(), action, detail));
+        String actor = currentUsername.isBlank()
+                ? accessControl.currentRole().displayName() : currentUsername;
+        appendAudit(new AuditEvent(LocalDateTime.now().format(DATE_TIME), actor, action, detail));
+    }
+
+    private void appendAudit(AuditEvent event) {
+        if (auditLog != null) {
+            auditLog.append(event);
+            return;
+        }
+        auditEvents.add(0, event);
+        pruneAuditEvents();
+    }
+
+    private void pruneAuditEvents() {
+        if (adminSettings != null) {
+            int retentionDays = adminSettings.settingsForWorkflow().auditRetentionDays();
+            if (retentionDays > 0) {
+                LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
+                auditEvents.removeIf(event -> {
+                    try {
+                        return LocalDateTime.parse(event.time(), DATE_TIME).isBefore(cutoff);
+                    } catch (java.time.DateTimeException exception) {
+                        return false;
+                    }
+                });
+            }
+        }
     }
 
     public Report createReport(String title, String source, String category,
@@ -328,6 +401,27 @@ public final class PortalData {
         addAudit("Booked appointment", reference + " / " + citizenId);
         return appointment;
     }
+
+        public Appointment bookAppointmentForRequest(String requestReference, String applicantName,
+                        String service, String slot) {
+                accessControl.requirePermission(Permission.BOOK_APPOINTMENTS);
+                requireText(requestReference, "Request tracking code");
+                requireText(applicantName, "Applicant name");
+                requireText(service, "Appointment service");
+                requireText(slot, "Appointment slot");
+                boolean slotTaken = appointments.stream()
+                                .anyMatch(appointment -> !appointment.isCancelled() && appointment.slot().equals(slot));
+                if (slotTaken) {
+                        throw new IllegalArgumentException("The selected appointment slot is already booked.");
+                }
+                String reference = "APT-" + nextSequence(
+                                appointments.stream().map(Appointment::reference).toList(), "APT-", 1001);
+                Appointment appointment = new Appointment(reference, "", applicantName, requestReference,
+                                service, slot, "BOOKED", accessControl);
+                appointments.add(0, appointment);
+                addAudit("Booked appointment for public request", reference + " / " + requestReference);
+                return appointment;
+        }
 
     public void cancelAppointment(Appointment appointment) {
         accessControl.requirePermission(Permission.CANCEL_APPOINTMENTS);
@@ -382,11 +476,49 @@ public final class PortalData {
 
     public void completeTask(CoordinationTask task) {
         accessControl.requirePermission(Permission.COMPLETE_TASKS);
-        if (!tasks.contains(task)) {
-            throw new IllegalArgumentException("Task does not belong to this portal.");
-        }
+        requireTask(task);
         task.markComplete();
         addAudit("Completed action", task.title());
+    }
+
+    public CoordinationTask createTask(String title, String owner, String due, String status) {
+        accessControl.requirePermission(Permission.CREATE_TASKS);
+        CoordinationTask task = new CoordinationTask(
+                requireTaskText(title, "Task title"),
+                requireTaskText(owner, "Task owner"),
+                requireTaskText(due, "Due date"),
+                CoordinationTask.validStatus(status), accessControl);
+        tasks.add(0, task);
+        addAudit("Created task", task.title());
+        return task;
+    }
+
+    public void updateTask(CoordinationTask task, String title, String owner,
+            String due, String status) {
+        accessControl.requirePermission(Permission.UPDATE_TASKS);
+        requireTask(task);
+        task.update(title, owner, due, status);
+        addAudit("Updated task", task.title());
+    }
+
+    public void deleteTask(CoordinationTask task) {
+        accessControl.requirePermission(Permission.DELETE_TASKS);
+        requireTask(task);
+        tasks.remove(task);
+        addAudit("Deleted task", task.title());
+    }
+
+    private void requireTask(CoordinationTask task) {
+        if (task == null || !tasks.contains(task)) {
+            throw new IllegalArgumentException("Task does not belong to this portal.");
+        }
+    }
+
+    private static String requireTaskText(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank.");
+        }
+        return value.trim();
     }
 
     private void requireCitizen(String citizenId) {

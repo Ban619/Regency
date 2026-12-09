@@ -22,6 +22,7 @@ final class PortalFrame extends JFrame {
     private final MembershipApplicationService membershipApplications;
     private final PublicReportService publicReports;
     private final LocalDocumentService documents;
+    private final AdminSettingsService adminSettings;
     private final JLayeredPane contentLayers = new JLayeredPane();
     private final JPanel appContent = new JPanel(new BorderLayout());
     private final JPanel pageHost = new JPanel(new BorderLayout());
@@ -43,7 +44,9 @@ final class PortalFrame extends JFrame {
     public PortalFrame(RbacService accessControl, AuthenticatedUser user,
             AccountService accounts,
             GuestRequestService guestRequests, MembershipApplicationService membershipApplications,
-            PublicReportService publicReports, LocalDocumentService documents, Runnable onSignOut) {
+            PublicReportService publicReports, LocalDocumentService documents,
+            AdminSettingsService adminSettings, AuditLogService auditLog,
+            Runnable onSignOut) {
         super("NICA | Government Agency");
         this.accessControl = accessControl;
         this.user = user;
@@ -53,7 +56,8 @@ final class PortalFrame extends JFrame {
         this.membershipApplications = membershipApplications;
         this.publicReports = publicReports;
         this.documents = documents;
-        this.data = new PortalData(accessControl);
+        this.adminSettings = adminSettings;
+        this.data = new PortalData(accessControl, adminSettings, auditLog, user.username());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(900, 600));
         setSize(1080, 660);
@@ -92,7 +96,7 @@ final class PortalFrame extends JFrame {
                 layoutOverlays();
             }
         });
-        showPage("Overview");
+        showPage(accessControl.currentRole() == Role.ADMIN ? "Dashboard" : "Overview");
         layoutOverlays();
     }
 
@@ -262,9 +266,9 @@ final class PortalFrame extends JFrame {
     private void showPage(String page) {
         if (!accessControl.canAccessPage(page)) {
             page = switch (accessControl.currentRole()) {
-                case APPLICANT -> "My membership application";
+                case APPLICANT -> "Applications";
                 case GUEST -> "Submit request";
-                case ADMIN -> "Membership applications";
+                case ADMIN -> "Dashboard";
                 default -> "Overview";
             };
         }
@@ -276,18 +280,23 @@ final class PortalFrame extends JFrame {
             case "Submit request" -> "Request a public service or apply to become a Member";
             case "Monitor requests" -> "Check progress with the private tracking code from submission";
             case "Request review" -> "Review public service submissions and update their workflow status";
-            case "Membership applications" -> "Review guest applications and decide Member access";
-            case "My membership application" -> "Track your membership application or cancel it";
+            case "Dashboard" -> "Membership, account, document, and activity overview";
+            case "Account management" -> "Manage registered account access and recovery";
+            case "Admin settings" -> "Configure workflow rules, retention, and in-app notices";
+            case "Agency directory" -> "Browse participating partner agencies and coordination contacts";
+            case "Applications" -> accessControl.hasPermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS)
+                    ? "Review citizen applications and decide Member access"
+                    : "Track your membership application or cancel it";
             case "Appointments" -> "Schedule and manage citizen-service visit slots";
             case "Reports" -> accessControl.currentRole() == Role.GUEST
                     ? "Submit an issue, safety concern, service problem, suggestion, or other report"
-                    : "Review reports submitted by Guests and record follow-up";
+                    : "Review reports submitted by Citizens and record follow-up";
             case "Task" -> "Track shared tasks and cross-agency follow-up";
-            case "Agency directory" -> "Find partner organizations and coordination contacts";
+            case "Barangays" -> "Browse all 80 barangays in Cagayan de Oro City";
             case "Civil registry" -> "Search fictional sample civil-registry records";
             case "Service requests" -> "Manage the service-request and ticket queue";
             case "Documents" -> "Manage internal document submissions and review outcomes";
-            case "Activity log" -> "Review actions recorded during this session";
+            case "Activity log" -> "Search and filter retained portal activity records";
             default -> "";
         });
         pageHeading.setVisible(!page.equals("Overview") && !page.equals("Appointments")
@@ -303,13 +312,38 @@ final class PortalFrame extends JFrame {
                     BorderLayout.CENTER);
             case "Request review" -> screenHost.add(gr_ui.create(guestRequests,
                     accessControl.hasPermission(Permission.PROCESS_GUEST_REQUESTS),
-                    () -> showPage("Request review")), BorderLayout.CENTER);
-            case "Membership applications" -> screenHost.add(
-                    ma_ui.create(membershipApplications,
-                            () -> showPage("Membership applications")), BorderLayout.CENTER);
-            case "My membership application" -> screenHost.add(
-                    aa_ui.create(membershipApplications, accounts,
+                    () -> showPage("Request review"),
+                    accessControl.hasPermission(Permission.BOOK_APPOINTMENTS)
+                        ? request -> ap_ui.scheduleForRequest(data,
+                            () -> showPage("Appointments"), accessControl, request)
+                        : null,
+                    accessControl.hasPermission(Permission.MANAGE_DOCUMENTS)
+                        ? request -> dc_ui.uploadDocumentForRequest(screenHost, documents,
+                            user.username(), request.applicantName(), request.reference(),
+                            () -> showPage("Documents"))
+                        : null), BorderLayout.CENTER);
+            case "Applications" -> {
+                if (accessControl.hasPermission(Permission.REVIEW_MEMBERSHIP_APPLICATIONS)) {
+                    screenHost.add(ma_ui.create(membershipApplications, adminSettings, user.username(),
+                            data,
+                            () -> showPage("Applications")), BorderLayout.CENTER);
+                } else {
+                    screenHost.add(aa_ui.create(membershipApplications, accounts,
                             user.username(), onSignOut), BorderLayout.CENTER);
+                }
+            }
+            case "Dashboard" -> screenHost.add(AdminDashboardScreen.create(
+                    membershipApplications, accounts, documents, data, accessControl, this::showPage),
+                    BorderLayout.CENTER);
+            case "Account management" -> screenHost.add(AccountManagementScreen.create(
+                    accounts, accessControl, user.username(), data,
+                    () -> showPage("Account management")),
+                    BorderLayout.CENTER);
+            case "Admin settings" -> screenHost.add(AdminSettingsScreen.create(
+                    adminSettings, data, user.username(),
+                    () -> showPage("Admin settings")), BorderLayout.CENTER);
+            case "Agency directory" -> screenHost.add(AgencyDirectoryScreen.create(data.agencies()),
+                    BorderLayout.CENTER);
             case "Appointments" -> screenHost.add(ap_ui.create(data, accessControl,
                     () -> showPage("Appointments")),
                     BorderLayout.CENTER);
@@ -322,12 +356,9 @@ final class PortalFrame extends JFrame {
                             () -> showPage("Reports")), BorderLayout.CENTER);
                 }
             }
-            case "Task" -> screenHost.add(tk_ui.create(data.tasks(), data.openTaskCount(),
-                    accessControl.hasPermission(Permission.COMPLETE_TASKS), task -> {
-                        data.completeTask(task);
-                        showPage("Task");
-                    }), BorderLayout.CENTER);
-            case "Agency directory" -> screenHost.add(ad_ui.create(data.agencies()),
+            case "Task" -> screenHost.add(tk_ui.create(data, accessControl,
+                    () -> showPage("Task")), BorderLayout.CENTER);
+            case "Barangays" -> screenHost.add(ad_ui.create(data.barangays()),
                     BorderLayout.CENTER);
             case "Civil registry" -> screenHost.add(cr_ui.create(data,
                     accessControl.hasPermission(Permission.CREATE_CITIZENS),

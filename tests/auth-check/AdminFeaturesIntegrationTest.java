@@ -118,14 +118,22 @@ public final class AdminFeaturesIntegrationTest {
         JPanel dashboard = AdminDashboardScreen.create(applications, accounts, documents,
                 adminData, access);
         check(dashboard != null, "Dashboard could not be created.");
-        check("1".equals(metricValue(dashboard, "Reports from Members")),
+        check("1".equals(metricValue(dashboard, "Reports")),
                 "Dashboard did not count the report submitted by a Member.");
+        check(containsText(dashboard, "Applications Pending")
+                        && containsText(dashboard, "Reports")
+                        && containsText(dashboard, "Accounts")
+                        && containsText(dashboard, "Documents")
+                        && !containsText(dashboard, "Applications pending")
+                        && !containsText(dashboard, "Reports from Members")
+                        && !containsText(dashboard, "Active accounts")
+                        && !containsText(dashboard, "Documents under review"),
+                "Dashboard metric captions do not match the requested labels.");
         check(!containsText(dashboard, "Admin dashboard")
                         && !containsText(dashboard, "Backup and restore"),
                 "Dashboard contains a duplicate heading or removed backup action.");
         check(!containsText(dashboard, "Applications")
                         && !containsText(dashboard, "Account management")
-                        && !containsText(dashboard, "Documents")
                         && !containsText(dashboard, "Activity log")
                         && !containsText(dashboard, "Admin settings")
                         && !containsText(dashboard, "Agency directory"),

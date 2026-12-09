@@ -36,10 +36,10 @@ public final class AdminDashboardScreen {
         JPanel page = UiComponents.pageContainer();
         JPanel metrics = new JPanel(new GridLayout(1, 4, 10, 0));
         metrics.setOpaque(false);
-        metrics.add(metric(Long.toString(pendingApplications), "Applications pending", UiTheme.TEAL));
-        metrics.add(metric(Long.toString(memberReports), "Reports from Members", UiTheme.INK));
-        metrics.add(metric(activeAccounts + " / " + allAccounts.size(), "Active accounts", UiTheme.TEAL));
-        metrics.add(metric(Long.toString(documentsUnderReview), "Documents under review",
+        metrics.add(metric(Long.toString(pendingApplications), "Applications Pending", UiTheme.TEAL));
+        metrics.add(metric(Long.toString(memberReports), "Reports", UiTheme.INK));
+        metrics.add(metric(activeAccounts + " / " + allAccounts.size(), "Accounts", UiTheme.TEAL));
+        metrics.add(metric(Long.toString(documentsUnderReview), "Documents",
                 new Color(177, 91, 73)));
 
         Object[][] recentRows = events.stream().limit(10)

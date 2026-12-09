@@ -132,6 +132,8 @@ public final class AdminFeaturesIntegrationTest {
                         && containsText(activityLog, "From date (YYYY-MM-DD)")
                         && containsText(activityLog, "Through date (YYYY-MM-DD)"),
                 "Activity-log filters are missing visible labels.");
+        check(countButtonsWithToolTip(activityLog, "Open calendar") == 2,
+                "Activity-log date filters are missing calendar controls.");
         check(!containsText(activityLog, "Export filtered CSV"),
                 "Activity log still exposes CSV export.");
         for (Role role : List.of(Role.MEMBER, Role.GUEST, Role.APPLICANT)) {
@@ -188,5 +190,16 @@ public final class AdminFeaturesIntegrationTest {
             }
         }
         return false;
+    }
+
+    private static int countButtonsWithToolTip(Component component, String tooltip) {
+        int count = component instanceof JButton button
+                && tooltip.equals(button.getToolTipText()) ? 1 : 0;
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                count += countButtonsWithToolTip(child, tooltip);
+            }
+        }
+        return count;
     }
 }

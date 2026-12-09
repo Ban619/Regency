@@ -1,11 +1,19 @@
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -26,8 +34,8 @@ public final class al_ui {
         JPanel page = UiComponents.pageContainer();
         JTextField userFilter = filterField("Filter by user");
         JTextField actionFilter = filterField("Filter by action or detail");
-        JTextField fromDate = filterField("From date (YYYY-MM-DD)");
-        JTextField throughDate = filterField("Through date (YYYY-MM-DD)");
+        DatePicker fromDate = new DatePicker();
+        DatePicker throughDate = new DatePicker();
         JLabel filterError = new JLabel(" ");
         filterError.setFont(UiTheme.SMALL);
         filterError.setForeground(new java.awt.Color(175, 58, 58));
@@ -48,8 +56,8 @@ public final class al_ui {
         table.setRowSorter(sorter);
         Runnable filter = () -> {
             try {
-                LocalDate start = parseDate(fromDate.getText());
-                LocalDate end = parseDate(throughDate.getText());
+                LocalDate start = fromDate.getDate();
+                LocalDate end = throughDate.getDate();
                 if (start != null && end != null && start.isAfter(end)) {
                     throw new IllegalArgumentException("From date must be on or before through date.");
                 }
@@ -84,8 +92,8 @@ public final class al_ui {
         };
         userFilter.getDocument().addDocumentListener(filterListener);
         actionFilter.getDocument().addDocumentListener(filterListener);
-        fromDate.getDocument().addDocumentListener(filterListener);
-        throughDate.getDocument().addDocumentListener(filterListener);
+        fromDate.setOnChange(filter);
+        throughDate.setOnChange(filter);
         JPanel filters = UiComponents.card(new BorderLayout(0, 10));
         filters.setBorder(javax.swing.BorderFactory.createCompoundBorder(
                 javax.swing.BorderFactory.createLineBorder(UiTheme.LINE),
@@ -106,7 +114,7 @@ public final class al_ui {
         return page;
     }
 
-    private static JPanel filterControl(String labelText, JTextField field) {
+    private static JPanel filterControl(String labelText, JComponent field) {
         JPanel control = new JPanel(new BorderLayout(0, 5));
         control.setOpaque(false);
         control.add(UiComponents.fieldLabel(labelText), BorderLayout.NORTH);
@@ -124,22 +132,132 @@ public final class al_ui {
         return field;
     }
 
+    private static final class DatePicker extends JPanel {
+        private static final DateTimeFormatter DISPLAY_DATE = DateTimeFormatter.ISO_LOCAL_DATE;
+        private static final DateTimeFormatter MONTH_LABEL =
+                DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
+        private static final String[] WEEKDAYS = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+
+        private final JTextField display = new JTextField();
+        private LocalDate date;
+        private Runnable onChange = () -> {};
+
+        private DatePicker() {
+            super(new BorderLayout());
+            setOpaque(false);
+            display.setFont(UiTheme.BODY);
+            display.setEditable(false);
+            display.setFocusable(false);
+            display.setToolTipText("Choose a date from the calendar");
+            display.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(UiTheme.LINE),
+                    BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+
+            JButton calendarButton = new JButton("▦");
+            calendarButton.setFont(UiTheme.BODY);
+            calendarButton.setForeground(UiTheme.INK);
+            calendarButton.setBackground(UiTheme.WHITE);
+            calendarButton.setFocusPainted(false);
+            calendarButton.setToolTipText("Open calendar");
+            calendarButton.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(UiTheme.LINE),
+                    BorderFactory.createEmptyBorder(5, 10, 5, 10)));
+            calendarButton.addActionListener(event -> showCalendar(calendarButton));
+            add(display, BorderLayout.CENTER);
+            add(calendarButton, BorderLayout.EAST);
+        }
+
+        private LocalDate getDate() {
+            return date;
+        }
+
+        private void setOnChange(Runnable onChange) {
+            this.onChange = onChange;
+        }
+
+        private void showCalendar(JButton calendarButton) {
+            LocalDate visibleMonth = date == null ? LocalDate.now() : date;
+            showCalendar(calendarButton, visibleMonth.withDayOfMonth(1));
+        }
+
+        private void showCalendar(JButton calendarButton, LocalDate month) {
+            JPopupMenu popup = new JPopupMenu();
+            JPanel calendar = new JPanel(new BorderLayout(0, 8));
+            calendar.setBackground(UiTheme.WHITE);
+            calendar.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+            JButton previous = new JButton("<");
+            JButton next = new JButton(">");
+            JLabel monthLabel = new JLabel(month.format(MONTH_LABEL), JLabel.CENTER);
+            monthLabel.setFont(UiTheme.BODY_BOLD);
+            JPanel monthNavigation = new JPanel(new BorderLayout(8, 0));
+            monthNavigation.setOpaque(false);
+            monthNavigation.add(previous, BorderLayout.WEST);
+            monthNavigation.add(monthLabel, BorderLayout.CENTER);
+            monthNavigation.add(next, BorderLayout.EAST);
+            previous.addActionListener(event -> {
+                popup.setVisible(false);
+                showCalendar(calendarButton, month.minusMonths(1));
+            });
+            next.addActionListener(event -> {
+                popup.setVisible(false);
+                showCalendar(calendarButton, month.plusMonths(1));
+            });
+
+            JPanel days = new JPanel(new GridLayout(0, 7, 2, 2));
+            days.setOpaque(false);
+            for (String weekday : WEEKDAYS) {
+                JLabel heading = new JLabel(weekday, JLabel.CENTER);
+                heading.setFont(UiTheme.SMALL);
+                heading.setForeground(UiTheme.MUTED);
+                days.add(heading);
+            }
+            int leadingDays = month.getDayOfWeek().getValue() % DayOfWeek.SUNDAY.getValue();
+            for (int blank = 0; blank < leadingDays; blank++) {
+                days.add(new JLabel());
+            }
+            int daysInMonth = month.lengthOfMonth();
+            for (int day = 1; day <= daysInMonth; day++) {
+                LocalDate selectedDate = month.withDayOfMonth(day);
+                JButton dayButton = new JButton(Integer.toString(day));
+                dayButton.setFont(UiTheme.BODY);
+                dayButton.setPreferredSize(new Dimension(34, 30));
+                dayButton.setFocusPainted(false);
+                dayButton.setOpaque(true);
+                dayButton.setBackground(selectedDate.equals(date) ? UiTheme.TEAL : UiTheme.WHITE);
+                dayButton.setForeground(selectedDate.equals(date) ? UiTheme.WHITE : UiTheme.INK);
+                dayButton.addActionListener(event -> {
+                    date = selectedDate;
+                    display.setText(date.format(DISPLAY_DATE));
+                    popup.setVisible(false);
+                    onChange.run();
+                });
+                days.add(dayButton);
+            }
+
+            JButton clear = UiComponents.textButton("Clear date");
+            clear.addActionListener(event -> {
+                date = null;
+                display.setText("");
+                popup.setVisible(false);
+                onChange.run();
+            });
+            JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            footer.setOpaque(false);
+            footer.add(clear);
+
+            calendar.add(monthNavigation, BorderLayout.NORTH);
+            calendar.add(days, BorderLayout.CENTER);
+            calendar.add(footer, BorderLayout.SOUTH);
+            popup.add(calendar);
+            popup.show(calendarButton, 0, calendarButton.getHeight());
+        }
+    }
+
     private static void addTextFilter(List<RowFilter<Object, Object>> filters,
             String query, int... columns) {
         if (!query.isBlank()) {
             filters.add(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(query), columns));
-        }
-    }
-
-    private static LocalDate parseDate(String value) {
-        String normalized = value.trim();
-        if (normalized.isEmpty()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(normalized);
-        } catch (java.time.DateTimeException exception) {
-            throw new IllegalArgumentException("Enter dates in YYYY-MM-DD format.");
         }
     }
 }

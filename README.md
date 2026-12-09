@@ -40,14 +40,13 @@ The launcher compiles Java files under `front\src` and `back\src` into `build\cl
 
 ## Tests
 
-From the project folder, compile the application and run both Java regression tests with:
+From the project folder, compile the application and run all Java regression tests with:
 
 ```powershell
-java Portal.java --compile-only
 .\tests\run-tests.ps1
 ```
 
-The test runner compiles into a temporary directory under the system temp folder and removes its compiled classes and temporary databases when it exits. Existing test data under `tests\account-check` and `tests\auth-rbac-check` is preserved.
+The test runner compiles the application and all Java regression tests, then runs the UI, persistence, workflow, and access-control checks in headless mode. Test classes and temporary account stores are created in a unique system temporary directory and removed when the runner exits. Existing test fixtures and local application data are preserved.
 
 ## Demo data
 

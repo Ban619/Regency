@@ -11,6 +11,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -143,16 +144,28 @@ public final class grs_ui {
                 if (updating[0]) {
                     return;
                 }
+                SwingUtilities.invokeLater(this::applyFilter);
+            }
+
+            private void applyFilter() {
+                if (updating[0]) {
+                    return;
+                }
                 updating[0] = true;
                 try {
-                    String query = editor.getText().trim().toLowerCase(Locale.ROOT);
+                    String text = editor.getText();
+                    int caretDot = editor.getCaret().getDot();
+                    int caretMark = editor.getCaret().getMark();
+                    String query = text.trim().toLowerCase(Locale.ROOT);
                     List<String> matches = query.isEmpty()
                             ? barangays
                             : barangays.stream()
                                     .filter(name -> name.toLowerCase(Locale.ROOT).contains(query))
                                     .toList();
                     combo.setModel(new DefaultComboBoxModel<>(matches.toArray(String[]::new)));
-                    editor.setText(query.isEmpty() ? "" : editor.getText());
+                    editor.setText(text);
+                    editor.setCaretPosition(Math.min(caretMark, text.length()));
+                    editor.moveCaretPosition(Math.min(caretDot, text.length()));
                     if (!matches.isEmpty() && combo.isShowing()) {
                         combo.showPopup();
                     }

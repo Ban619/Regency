@@ -1,3 +1,13 @@
 /build/
 /bin/
 /back/storage/documents/
+/back/storage/activity-log.db
+/back/storage/admin-settings.properties
+/back/storage/admin/accounts.db
+/back/storage/admin/account-controls.db
+/back/storage/guest-requests.db
+/back/storage/member/accounts.db
+/back/storage/membership-applications.db
+/back/storage/membership-applications/
+/back/storage/applicant/
+/back/storage/public-reports.db

@@ -49,7 +49,6 @@ final class PortalSidebar extends JPanel {
         navigation.removeAll();
         navButtons.clear();
         for (String page : List.of("Dashboard", "Account management", "Admin settings",
-                "Agency directory",
                 "Overview", "Submit request", "Monitor requests", "Request review",
                 "Applications",
                 "Appointments", "Reports", "Task", "Barangays", "Civil registry",

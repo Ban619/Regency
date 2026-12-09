@@ -8,7 +8,7 @@ public final class RbacService {
             "Overview", "Appointments", "Request review",
             "Task", "Barangays", "Civil registry", "Service requests");
     private static final Set<String> ADMIN_PAGES = Set.of(
-            "Dashboard", "Account management", "Admin settings", "Agency directory");
+            "Dashboard", "Account management", "Admin settings");
     private final Map<Role, Set<Permission>> permissionsByRole;
     private Role currentRole = Role.MEMBER;
 
@@ -43,7 +43,11 @@ public final class RbacService {
     }
 
     public boolean canAccessPage(String page) {
-        if (MEMBER_WORKSPACE_PAGES.contains(page) && currentRole != Role.MEMBER) {
+        if (MEMBER_WORKSPACE_PAGES.contains(page) && currentRole != Role.MEMBER
+                && !(page.equals("Barangays") && currentRole == Role.ADMIN)) {
+            return false;
+        }
+        if (page.equals("Agency directory")) {
             return false;
         }
         if ((page.equals("Submit request") || page.equals("Monitor requests"))

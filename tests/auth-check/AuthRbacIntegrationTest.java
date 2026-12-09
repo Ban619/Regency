@@ -83,10 +83,12 @@ public final class AuthRbacIntegrationTest {
         denied(() -> data.addCitizenRecord("Forbidden", "Birth record"), "Member created citizen record");
         access.setCurrentRole(Role.ADMIN);
         check(!access.canAccessPage("Overview") && access.canAccessPage("Applications")
-                && access.canAccessPage("Agency directory")
-                && !access.canAccessPage("Barangays")
+                && !access.canAccessPage("Agency directory")
+                && access.canAccessPage("Barangays")
                 && !access.canAccessPage("Membership applications")
                 && data.auditEvents().size() > 0, "Admin access incorrect");
+        check(data.barangays().size() == 80,
+                "Admin cannot access the Member Barangays directory data.");
         access.setCurrentRole(Role.APPLICANT);
         check(access.canAccessPage("Applications")
                 && !access.canAccessPage("Membership applications")

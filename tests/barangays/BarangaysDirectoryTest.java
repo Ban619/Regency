@@ -61,6 +61,9 @@ public final class BarangaysDirectoryTest {
         } catch (SecurityException expected) {
             // Expected permission denial.
         }
+        access.setCurrentRole(Role.ADMIN);
+        check(access.canAccessPage("Barangays") && data.barangays().size() == 80,
+                "Admin cannot access the Member Barangays directory.");
         System.out.println("PASS: all 80 Cagayan de Oro barangays, search, and access controls.");
     }
 

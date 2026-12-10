@@ -277,18 +277,29 @@ public final class MembershipApplicationService {
         replaceAndSave(application, updated);
     }
 
-    public synchronized AuthenticatedUser claimApprovedApplication(String reference, String email,
-            String activationCode, String username, char[] password, AccountService accounts)
+    public synchronized AuthenticatedUser claimApprovedApplication(String activationCode,
+            String username, char[] password, AccountService accounts)
             throws IOException {
-        MembershipApplication application = find(reference);
-        if (application == null
-                || application.status() != MembershipApplication.Status.APPROVED
-                || !application.email().equalsIgnoreCase(email == null ? "" : email.trim())
-                || activationCode == null
-                || activationCode.trim().length() > 100
-                || !MessageDigest.isEqual(
-                        application.activationHash().getBytes(StandardCharsets.US_ASCII),
-                        hash(activationCode.trim()).getBytes(StandardCharsets.US_ASCII))) {
+        MembershipApplication application = null;
+        if (activationCode != null && !activationCode.isBlank()
+                && activationCode.trim().length() <= 100) {
+            byte[] candidateHash = hash(activationCode.trim())
+                    .getBytes(StandardCharsets.US_ASCII);
+            try {
+                for (MembershipApplication entry : applications) {
+                    if (entry.status() == MembershipApplication.Status.APPROVED
+                            && MessageDigest.isEqual(
+                                    entry.activationHash().getBytes(StandardCharsets.US_ASCII),
+                                    candidateHash)) {
+                        application = entry;
+                        break;
+                    }
+                }
+            } finally {
+                Arrays.fill(candidateHash, (byte) 0);
+            }
+        }
+        if (application == null) {
             if (password != null) {
                 Arrays.fill(password, '\0');
             }

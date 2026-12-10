@@ -103,7 +103,8 @@ public final class ma_ui {
         decisions.add(addNote);
         decisions.add(reject);
         decisions.add(approve);
-        JLabel decisionNote = new JLabel("Approval creates an activation code for the applicant.");
+        JLabel decisionNote = new JLabel(
+                "Share the one-time code; applicants use it with their chosen username and password.");
         decisionNote.setFont(UiTheme.SMALL);
         decisionNote.setForeground(UiTheme.MUTED);
         actionRow.add(decisionNote, BorderLayout.CENTER);
@@ -206,8 +207,10 @@ public final class ma_ui {
                 String activationCode = applications.approve(application.reference(), reviewer);
                 JOptionPane.showMessageDialog(page,
                         "Application approved.\n\nOne-time activation code:\n" + activationCode
-                                + "\n\nCopy this code and provide it securely to the applicant. "
-                                + "It will not be shown again.",
+                                + "\n\nCopy and provide this code securely to the applicant. "
+                                + "They will enter only this code, a username, and a password "
+                                + "with confirmation to activate their Member account. "
+                                + "The code will not be shown again.",
                         "Membership approved", JOptionPane.INFORMATION_MESSAGE);
                 try {
                     data.recordAdminAction("Approved membership application",

@@ -51,8 +51,6 @@ final class AuthenticationFrame extends JFrame {
     private final JTextField loginUsername = new JTextField();
     private final JPasswordField loginPassword = new JPasswordField();
     private final JTextField signupUsername = new JTextField();
-    private final JTextField applicationReference = new JTextField();
-    private final JTextField applicationEmail = new JTextField();
     private final JTextField activationCode = new JTextField();
     private final JPasswordField signupPassword = new JPasswordField();
     private final JPasswordField signupConfirmation = new JPasswordField();
@@ -240,16 +238,6 @@ final class AuthenticationFrame extends JFrame {
         JPanel card = authCard();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         if (!accounts.isBootstrapAvailable()) {
-            card.add(fieldLabel("Approved application reference"));
-            card.add(Box.createVerticalStrut(5));
-            card.add(applicationReference);
-            styleField(applicationReference);
-            card.add(Box.createVerticalStrut(10));
-            card.add(fieldLabel("Application email"));
-            card.add(Box.createVerticalStrut(5));
-            card.add(applicationEmail);
-            styleField(applicationEmail);
-            card.add(Box.createVerticalStrut(10));
             card.add(fieldLabel("One-time activation code"));
             card.add(Box.createVerticalStrut(5));
             card.add(activationCode);
@@ -478,8 +466,6 @@ final class AuthenticationFrame extends JFrame {
         String username = signupUsername.getText();
         char[] password = signupPassword.getPassword();
         char[] confirmation = signupConfirmation.getPassword();
-        String reference = applicationReference.getText();
-        String email = applicationEmail.getText();
         String code = activationCode.getText();
         signupPassword.setText("");
         signupConfirmation.setText("");
@@ -494,7 +480,7 @@ final class AuthenticationFrame extends JFrame {
         runAuthentication(() -> accounts.isBootstrapAvailable()
                 ? accounts.signUp(username, password)
                 : membershipApplications.claimApprovedApplication(
-                        reference, email, code, username, password, accounts), signupStatus);
+                        code, username, password, accounts), signupStatus);
     }
 
     private void runAuthentication(AuthenticationAction action, JLabel status) {

@@ -219,10 +219,17 @@ public final class AdminFeaturesIntegrationTest {
         access.setCurrentRole(Role.ADMIN);
         String activationCode = applications.approve(
                 submission.application().reference(), "admin01");
+        char[] wrongCodePassword = "ApplicantMember-2026".toCharArray();
+        check(applications.claimApprovedApplication(
+                        "not-the-activation-code", "sample.member", wrongCodePassword, accounts) == null
+                        && java.util.Arrays.equals(wrongCodePassword,
+                                new char[wrongCodePassword.length])
+                        && applications.application(submission.application().reference()).status()
+                                == MembershipApplication.Status.APPROVED,
+                "An invalid activation code consumed credentials or changed the approved application.");
         char[] activatedPassword = "ApplicantMember-2026".toCharArray();
         AuthenticatedUser activated = applications.claimApprovedApplication(
-                submission.application().reference(), "sample@example.test", activationCode,
-                "sample.member", activatedPassword, accounts);
+                activationCode, "sample.member", activatedPassword, accounts);
         check(activated != null && activated.role() == Role.MEMBER
                         && activated.username().equals("sample.member"),
                 "Approved applicant did not activate as the requested Member account.");
@@ -230,6 +237,11 @@ public final class AdminFeaturesIntegrationTest {
                 "Activation did not clear the supplied password array.");
         check(accounts.signIn("sample.member", "ApplicantMember-2026".toCharArray()) != null,
                 "Applicant could not sign in with the Member credentials they created.");
+        access.setCurrentRole(activated.role());
+        check(access.canAccessPage("Overview") && access.canAccessPage("Appointments")
+                        && !access.canAccessPage("Account management"),
+                "Activated credentials did not receive normal Member workspace access.");
+        access.setCurrentRole(Role.ADMIN);
         check(accounts.accountSummaries(access).stream().anyMatch(account ->
                         account.username().equals("sample.member") && account.role() == Role.MEMBER)
                         && accounts.accountSummaries(access).stream().noneMatch(account ->

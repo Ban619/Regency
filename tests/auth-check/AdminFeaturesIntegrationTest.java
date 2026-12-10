@@ -216,6 +216,44 @@ public final class AdminFeaturesIntegrationTest {
         } catch (IllegalArgumentException expected) {
             check(expected.getMessage().contains("disabled"), "Unexpected cancellation policy error.");
         }
+        access.setCurrentRole(Role.ADMIN);
+        String activationCode = applications.approve(
+                submission.application().reference(), "admin01");
+        char[] activatedPassword = "ApplicantMember-2026".toCharArray();
+        AuthenticatedUser activated = applications.claimApprovedApplication(
+                submission.application().reference(), "sample@example.test", activationCode,
+                "sample.member", activatedPassword, accounts);
+        check(activated != null && activated.role() == Role.MEMBER
+                        && activated.username().equals("sample.member"),
+                "Approved applicant did not activate as the requested Member account.");
+        check(java.util.Arrays.equals(activatedPassword, new char[activatedPassword.length]),
+                "Activation did not clear the supplied password array.");
+        check(accounts.signIn("sample.member", "ApplicantMember-2026".toCharArray()) != null,
+                "Applicant could not sign in with the Member credentials they created.");
+        check(accounts.accountSummaries(access).stream().anyMatch(account ->
+                        account.username().equals("sample.member") && account.role() == Role.MEMBER)
+                        && accounts.accountSummaries(access).stream().noneMatch(account ->
+                                account.username().equals(submission.username())),
+                "Admin account management did not reflect the activated Member account.");
+        MembershipApplication claimed = applications.application(
+                submission.application().reference());
+        check(claimed.status() == MembershipApplication.Status.CLAIMED
+                        && claimed.history().get(claimed.history().size() - 1).note()
+                                .contains("sample.member"),
+                "Admin application review did not reflect the activated account username.");
+
+        accounts = new AccountService(storage.resolve("accounts.db"), adminFile,
+                memberFile, applicantFile, controlsFile);
+        applications = new MembershipApplicationService(
+                storage.resolve("membership-applications.db"),
+                storage.resolve("membership-applications").resolve("resumes"), access, settings);
+        check(accounts.signIn("sample.member", "ApplicantMember-2026".toCharArray()) != null
+                        && accounts.accountSummaries(access).stream().anyMatch(account ->
+                                account.username().equals("sample.member")
+                                        && account.role() == Role.MEMBER)
+                        && applications.application(submission.application().reference()).status()
+                                == MembershipApplication.Status.CLAIMED,
+                "Applicant activation did not persist for Member sign-in and Admin review.");
     }
 
     private static void check(boolean value, String message) {

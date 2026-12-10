@@ -14,6 +14,7 @@ import java.awt.AlphaComposite;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -280,7 +281,7 @@ final class AuthenticationFrame extends JFrame {
         card.add(createAccount);
         card.add(Box.createVerticalStrut(10));
         JButton back = new JButton("Back to sign in");
-        back.addActionListener(event -> cardLayout.show(cards, "login"));
+        back.addActionListener(event -> showLogin());
         back.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(back);
         JLabel roleNote = new JLabel(accounts.isBootstrapAvailable()
@@ -446,8 +447,23 @@ final class AuthenticationFrame extends JFrame {
     }
 
     private void showSignup() {
+        cards.setPreferredSize(new Dimension(640, 520));
+        resizeWindow(1080, 760);
         signupStatus.setText(" ");
         cardLayout.show(cards, "signup");
+    }
+
+    private void showLogin() {
+        cards.setPreferredSize(new Dimension(420, 220));
+        resizeWindow(1080, 660);
+        cardLayout.show(cards, "login");
+    }
+
+    private void resizeWindow(int width, int height) {
+        Rectangle available = java.awt.GraphicsEnvironment
+                .getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(width, available.width), Math.min(height, available.height));
+        setLocationRelativeTo(null);
     }
 
     private void signIn() {
